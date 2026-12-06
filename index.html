@@ -1659,10 +1659,10 @@ function closeArcade(){
 }
 function arcSet(info,btns){$('arcInfo').textContent=info;$('arcCtl').replaceChildren(...btns)}
 const ARC_RULES={
-  catch:'떨어지는 포로 간식을 받아 먹어요! 화면을 누른 채 좌우로 움직이세요. 간식 1점, 황금 간식 3점, 뾰족한 얼음에 맞으면 하트가 줄어요. 30초 동안 받은 점수 × 6골드를 드려요.',
+  catch:'떨어지는 포로 간식을 받아 먹어요! 화면을 누른 채 좌우로 움직이세요. 간식 1점, 황금 간식 3점, 뾰족한 얼음에 맞으면 하트 1개와 점수 5점이 깎여요! 30초 동안 모은 점수 × 4골드를 드려요.',
   shell:'',
-  slot:'골드를 걸고 레버를 당겨요! 같은 그림 2개면 건 돈의 1.2배, 3개면 당근 4배 · 감자 6배 · 토마토 10배 · 호박 20배 · 딸기 40배 · 인삼 100배!',
-  memory:'뒤집힌 카드 16장에서 같은 작물 짝을 찾아요. 40초 안에 모두 찾으면 100골드 + 남은 시간 1초당 10골드를 드려요.'
+  slot:'골드를 걸고 레버를 당겨요! 같은 그림 2개면 건 돈의 1.2배, 3개면 당근 3배 · 감자 5배 · 토마토 8배 · 호박 12배 · 딸기 25배 · 인삼 50배!',
+  memory:'뒤집힌 카드 16장에서 같은 작물 짝을 찾아요. 틀릴 때마다 1초씩 줄어요! 40초 안에 모두 찾으면 80골드 + 남은 시간 1초당 6골드를 드려요.'
 };
 function arcIntro(){
   cancelAnimationFrame(arc.raf);arc.phase='intro';const id=arc.id,g=ARC_BY[id];
@@ -1713,13 +1713,13 @@ function catchStep(dt){
   if(g.spawn<=0){g.spawn=.55-.3*k;const r=Math.random(),type=r<.08?'gold':r<.08+.22+.18*k?'snow':'snack';g.items.push({x:8+Math.random()*(AW-16),y:-8,vy:55+70*k+Math.random()*30,type})}
   for(let i=g.items.length-1;i>=0;i--){const it=g.items[i];it.y+=it.vy*dt;
     if(it.y>AH-38&&it.y<AH-14&&Math.abs(it.x-g.x)<14){
-      if(it.type==='snow'){g.hp--;g.hurt=.5;g.pops.push({x:it.x,y:it.y,t:.6,s:'앗!'})}
+      if(it.type==='snow'){g.hp--;g.hurt=.5;g.score=Math.max(0,g.score-5);g.pops.push({x:it.x,y:it.y,t:.8,s:'-5점'})}
       else{const p=it.type==='gold'?3:1;g.score+=p;g.pops.push({x:it.x,y:it.y,t:.6,s:'+'+p})}
       g.items.splice(i,1);continue}
     if(it.y>AH+10) g.items.splice(i,1)}
   for(let i=g.pops.length-1;i>=0;i--){g.pops[i].t-=dt;g.pops[i].y-=20*dt;if(g.pops[i].t<=0)g.pops.splice(i,1)}
-  if(g.hp<=0) arcEnd(g.score*6,`얼음에 3번 맞았어요! 점수 ${g.score}점`);
-  else if(g.t>=g.dur) arcEnd(g.score*6,`시간 끝! 점수 ${g.score}점`);
+  if(g.hp<=0) arcEnd(g.score*4,`얼음에 3번 맞았어요! 점수 ${g.score}점`);
+  else if(g.t>=g.dur) arcEnd(g.score*4,`시간 끝! 점수 ${g.score}점`);
 }
 function catchDraw(){
   const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;
@@ -1728,14 +1728,14 @@ function catchDraw(){
   x.fillStyle='#e8eef8';x.fillRect(0,AH-14,AW,14);x.fillStyle='#ffffff';x.fillRect(0,AH-14,AW,2);
   for(const it of g.items){const im=it.type==='gold'?GOLD_SNACK:it.type==='snow'?SNOWBALL:SNACK_IMG;x.drawImage(im,Math.round(it.x-8),Math.round(it.y-8),16,16)}
   const s=playerSprite('up',Math.floor(g.t*8)%2?1:0);if(!(g.hurt>0&&Math.floor(g.t*12)%2))x.drawImage(s,Math.round(g.x-s.width/2),AH-12-s.height);
-  x.font='bold 11px sans-serif';x.textAlign='center';for(const p of g.pops){x.fillStyle=p.s==='앗!'?'#ff6b81':'#ffd84d';x.fillText(p.s,p.x,p.y)}
+  x.font='bold 11px sans-serif';x.textAlign='center';for(const p of g.pops){x.fillStyle=p.s[0]==='-'?'#ff6b81':'#ffd84d';x.fillText(p.s,p.x,p.y)}
   x.textAlign='left';x.fillStyle='#ffffff';x.fillText(`점수 ${g.score}`,6,14);x.textAlign='right';x.fillText(`${Math.max(0,Math.ceil(g.dur-g.t))}초`,AW-6,14);
   x.fillStyle='#ff6b81';for(let i=0;i<3;i++){if(i<g.hp){x.fillRect(AW/2-16+i*12,6,4,3);x.fillRect(AW/2-12+i*12,6,4,3);x.fillRect(AW/2-16+i*12,9,8,3);x.fillRect(AW/2-14+i*12,12,4,2)}}
 }
 
 /* ----- 2. 포로 슬롯 ----- */
-const SLOT_SYM=[{id:'carrot',w:6,m:4},{id:'potato',w:5,m:6},{id:'tomato',w:4,m:10},{id:'pumpkin',w:3,m:20},{id:'berry',w:2,m:40},{id:'ginseng',w:1,m:100}];
-const SLOT_BETS=[50,100,300];
+const SLOT_SYM=[{id:'carrot',w:6,m:3},{id:'potato',w:5,m:5},{id:'tomato',w:4,m:8},{id:'pumpkin',w:3,m:12},{id:'berry',w:2,m:25},{id:'ginseng',w:1,m:50}];
+const SLOT_BETS=[50,100];
 function slotPick(){let r=Math.random()*SLOT_SYM.reduce((s,a)=>s+a.w,0);for(const a of SLOT_SYM){if((r-=a.w)<0)return a}return SLOT_SYM[0]}
 function slotIntro(){
   arc.g=arc.g&&arc.g.reels?arc.g:{reels:[SLOT_SYM[0],SLOT_SYM[1],SLOT_SYM[2]],spin:[0,0,0],bet:SLOT_BETS[0]};slotDraw();
@@ -1776,9 +1776,9 @@ function slotDraw(){
 function memStart(){
   const ids=CROPS.slice(0,7).map(c=>c.id).concat(['snack']),deck=[...ids,...ids];
   for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
-  arc.phase='play';arc.g={cards:deck.map(id=>({id,open:false,done:false})),sel:[],dur:40,t0:performance.now(),lock:0,found:0};
+  arc.phase='play';arc.g={cards:deck.map(id=>({id,open:false,done:false})),sel:[],dur:40,t0:performance.now(),lock:0,found:0,pen:0,pops:[]};
   arcSet('카드를 눌러 뒤집어요. 같은 그림 두 장을 찾아요!',[arcBtn('그만하기',()=>arcEnd(0,'중간에 그만뒀어요.'))]);
-  const loop=ts=>{if(arc.phase!=='play'||arc.id!=='memory')return;const g=arc.g,left=g.dur-(ts-g.t0)/1000;
+  const loop=ts=>{if(arc.phase!=='play'||arc.id!=='memory')return;const g=arc.g,left=g.dur-g.pen-(ts-g.t0)/1000;
     if(left<=0){memDraw(0);arcEnd(0,`시간 끝! ${g.found}/8쌍 찾았어요.`);return}
     memDraw(left);arc.raf=requestAnimationFrame(loop)};
   arc.raf=requestAnimationFrame(loop);
@@ -1790,13 +1790,14 @@ function memTap(px,py){
   const c=g.cards[cy*4+cx];if(c.open||c.done) return;c.open=true;g.sel.push(c);
   if(g.sel.length===2){const [a,b]=g.sel;
     if(a.id===b.id){a.done=b.done=true;g.sel=[];g.found++;
-      if(g.found===8){const left=Math.max(0,Math.ceil(g.dur-(performance.now()-g.t0)/1000));memDraw(left);arcEnd(100+left*10,`전부 찾았어요! 남은 시간 ${left}초`)}}
-    else{g.lock=1;setTimeout(()=>{a.open=b.open=false;g.sel=[];g.lock=0},650)}}
+      if(g.found===8){const left=Math.max(0,Math.ceil(g.dur-g.pen-(performance.now()-g.t0)/1000));memDraw(left);arcEnd(80+left*6,`전부 찾았어요! 남은 시간 ${left}초`)}}
+    else{g.lock=1;g.pen+=1;g.pops.push({t:performance.now()});setTimeout(()=>{a.open=b.open=false;g.sel=[];g.lock=0},650)}}
 }
 function memDraw(left){
   const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;
   x.fillStyle='#1a1430';x.fillRect(0,0,AW,AH);
-  x.fillStyle='#ffffff';x.font='bold 11px sans-serif';x.textAlign='left';x.fillText(`찾은 짝 ${g.found}/8`,8,16);x.textAlign='right';x.fillStyle=left<10?'#ff6b81':'#ffffff';x.fillText(`${Math.ceil(left)}초`,AW-8,16);
+  x.fillStyle='#ffffff';x.font='bold 11px sans-serif';x.textAlign='left';x.fillText(`찾은 짝 ${g.found}/8`,8,16);x.textAlign='right';x.fillStyle=left<10?'#ff6b81':'#ffffff';x.fillText(`${Math.max(0,Math.ceil(left))}초`,AW-8,16);
+  const lp=g.pops&&g.pops[g.pops.length-1];if(lp&&performance.now()-lp.t<700){x.fillStyle='#ff6b81';x.fillText('-1초',AW-8,28-((performance.now()-lp.t)/700)*6|0)}
   g.cards.forEach((c,i)=>{const rx=MEM_X+(i%4)*(MEM_W+MEM_GAP),ry=MEM_Y+Math.floor(i/4)*(MEM_H+MEM_GAP);
     if(c.open||c.done){x.fillStyle=c.done?'#d8f5ea':'#fbf7ee';x.fillRect(rx,ry,MEM_W,MEM_H);x.fillStyle='#c9a24a';x.fillRect(rx,ry,MEM_W,1);
       const im=c.id==='snack'?SNACK_IMG:CROP_ART[c.id],sc=2;x.drawImage(im,rx+MEM_W/2-im.width*sc/2,ry+MEM_H/2-im.height*sc/2,im.width*sc,im.height*sc)}
@@ -1831,14 +1832,12 @@ const SIU='SIUUUUUUUUUUU';
 const SHELL_FEE=300,SHELL_DAILY=3;
 // 야바위 상품 (w: 나올 확률 비중)
 const SHELL_PRIZES=[
-  {w:24,kind:'seeds',id:'potato',n:10},
-  {w:22,kind:'seeds',id:'tomato',n:5},
-  {w:16,kind:'seeds',id:'pumpkin',n:3},
-  {w:12,kind:'crops',id:'tomato',n:4},
+  {w:25,kind:'seeds',id:'potato',n:5},
+  {w:25,kind:'seeds',id:'tomato',n:3},
+  {w:20,kind:'seeds',id:'pumpkin',n:1},
+  {w:15,kind:'crops',id:'tomato',n:2},
   {w:10,kind:'seeds',id:'berry',n:1},
-  {w:8, kind:'crops',id:'pumpkin',n:2},
-  {w:6, kind:'seeds',id:'watermelon',n:1},
-  {w:2, kind:'crops',id:'ginseng',n:1}
+  {w:5, kind:'seeds',id:'watermelon',n:1}
 ];
 const prizeName=p=>`${CBY[p.id].name}${p.kind==='seeds'?' 씨앗':''} ${p.n}개`;
 function talkMoon(text){
@@ -1856,9 +1855,9 @@ function talkMoon(text){
 const SHELL_SLOTS=[42,90,138],SHELL_Y=150;
 function shellStart(){
   const g=arc.g={pos:[0,1,2],ball:1,phase:'show',t0:performance.now(),swaps:[],cur:null,pick:-1,lift:{}};
-  const n=9;for(let i=0;i<n;i++){let a=Math.floor(Math.random()*3),b=(a+1+Math.floor(Math.random()*2))%3;g.swaps.push([a,b])}
+  const n=12;for(let i=0;i<n;i++){let a=Math.floor(Math.random()*3),b=(a+1+Math.floor(Math.random()*2))%3;g.swaps.push([a,b])}
   arc.phase='play';arcSet(`${SIU} (공을 가운데 컵에 넣는다. 잘 봐!)`,[]);
-  const SHOW=1100,DUR=300;
+  const SHOW=1100,DUR=220;
   const loop=ts=>{if(arc.id!=='shell'||arc.phase!=='play')return;const e=ts-g.t0;
     if(g.phase==='show'){g.lift={1:Math.max(0,1-e/SHOW*1.4)};if(e>SHOW){g.phase='mix';g.t0=ts;g.lift={}}}
     else if(g.phase==='mix'){const k=Math.floor(e/DUR);
