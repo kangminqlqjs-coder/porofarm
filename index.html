@@ -1091,49 +1091,70 @@ function makeTirul(){   // 티룰공: 모자와 앞치마를 두른 동글동글
 function buildShopInterior(){
   const M=SHOP_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  // 바닥: 크림·세이지 대리석 체크 타일
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const cx_=Math.floor(px/12),cy_=Math.floor(py/12),dark=(cx_+cy_)%2;
+    let col=dark?'#8fae98':'#efe6d2';const v=hash3(px>>1,py>>1,31);if(v<.06)col=dark?'#7f9e88':'#e2d7bf';
+    if(px%12===0||py%12===0)col=dark?'#6f8e78':'#cdbf9f';P(col,px,py)}
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
     const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
-    // 나무 바닥
-    for(let j=0;j<TILE;j++){const py=oy+j,band=Math.floor(py/6),seam=py%6===5,joint=(ox+Math.floor(hash3(band,0,5)*24))%24;
-      for(let i=0;i<TILE;i++){const px=ox+i;let col=seam?'#7e5230':(band%2?'#b07a45':'#a6703f');if(!seam&&(px+joint)%48===0)col='#7e5230';if(!seam&&hash3(px,py,6)<.04)col=mix(col,'#5a3820',.3);P(col,px,py)}}
     if(ch==='w'){
-      if(ty===0){P('#3a2418',ox,oy,TILE,TILE);P('#5a3a24',ox,oy+TILE-4,TILE,4)}
-      else if(ty===rows-1){P('#3a2418',ox,oy+6,TILE,TILE-6);P('#6b4428',ox,oy+4,TILE,3)}
-      else{P('#4a2e1c',ox,oy,TILE,TILE);P(tx===0?'#6b4428':'#3a2418',tx===0?ox+TILE-3:ox,oy,3,TILE)}
+      if(ty===0){P('#1f3a2c',ox,oy,TILE,TILE);P('#2f5a44',ox,oy+TILE-7,TILE,4);P('#c9a24a',ox,oy+TILE-7,TILE,1);P('#3f6e54',ox,oy+TILE-3,TILE,3)}
+      else if(ty===rows-1){P('#1f3a2c',ox,oy+6,TILE,TILE-6);P('#2f5a44',ox,oy+4,TILE,3);P('#c9a24a',ox,oy+4,TILE,1)}
+      else{P('#24402f',ox,oy,TILE,TILE);P(tx===0?'#3f6e54':'#1f3a2c',tx===0?ox+TILE-4:ox,oy,4,TILE);P('#c9a24a',tx===0?ox+TILE-4:ox+3,oy,1,TILE)}
     }
-    if(ch==='s'||ch==='M'){   // 벽면 (세로 판자)
-      for(let i=0;i<TILE;i++)for(let j=0;j<TILE;j++)P((ox+i)%8===0?'#a87842':'#c99a64',ox+i,oy+j);
-      P('#e0b47c',ox,oy,TILE,1);P('rgba(0,0,0,.25)',ox,oy+TILE-3,TILE,3);
+    if(ch==='s'||ch==='M'){   // 아이보리 벽 + 초록 징두리 판벽
+      for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++)P((ox+i)%6===0?'#e8dcc2':'#f4ecda',ox+i,oy+j);
+      P('#2f5a44',ox,oy+TILE-8,TILE,8);for(let i=ox+2;i<ox+TILE;i+=6)P('#3f6e54',i,oy+TILE-7,3,6);P('#c9a24a',ox,oy+TILE-9,TILE,1);
+      // 줄무늬 차양
+      for(let i=0;i<TILE;i++){P(((ox+i)>>2)%2?'#f4ecda':'#2f7a54',ox+i,oy,1,4);if((ox+i)%8<5)P(((ox+i)>>2)%2?'#e8dcc2':'#256847',ox+i,oy+4,1,1)}
+      P('#c9a24a',ox,oy+5,TILE,1);
     }
-    if(ch==='s'){P('#6b4428',ox,oy+15,TILE,3);P('#8a5a34',ox,oy+15,TILE,1);const a=CROP_ART[CROPS[tx%CROPS.length].id];x.drawImage(a,ox+Math.round((TILE-a.width)/2),oy+16-a.height)}
-    if(ch==='D'){P('#2a1a10',ox+2,oy,TILE-4,TILE);P('#a63d3d',ox+3,oy+2,TILE-6,TILE-4);for(let j=4;j<TILE-2;j+=4)P('#c95a4a',ox+3,oy+j,TILE-6,1)}
+    if(ch==='s'){   // 월넛 선반 2단 + 황동 받침
+      P('#3a2418',ox,oy+11,TILE,2);P('#5a3a24',ox,oy+10,TILE,1);P('#c9a24a',ox+3,oy+13,2,2);P('#c9a24a',ox+TILE-5,oy+13,2,2);
+      P('#3a2418',ox,oy+20,TILE,2);P('#5a3a24',ox,oy+19,TILE,1);
+      const a=CROP_ART[CROPS[tx%CROPS.length].id],b2=CROP_ART[CROPS[(tx+3)%CROPS.length].id];
+      x.drawImage(a,ox+Math.round((TILE-a.width)/2),oy+10-a.height+2);
+      P('#b07a45',ox+5,oy+15,14,4);P('#8a5a32',ox+5,oy+17,14,1);P('#c98f4e',ox+5,oy+15,14,1);   // 바구니
+      x.save();x.beginPath();x.rect(ox,oy+9,TILE,6);x.clip();x.drawImage(b2,ox+Math.round((TILE-b2.width)/2),oy+16-b2.height);x.restore();
+    }
+    if(ch==='D'){P('#1a120c',ox+2,oy,TILE-4,TILE);P('#2f5a44',ox+3,oy+2,TILE-6,TILE-4);P('#3f6e54',ox+5,oy+4,TILE-10,7);P('#3f6e54',ox+5,oy+13,TILE-10,7);P('#c9a24a',ox+TILE-7,oy+11,2,2);P('#c9a24a',ox+3,oy+2,TILE-6,1)}
   }
-  // 시세판 (벽에 붙은 칠판)
-  {const bx=6*TILE+2,by=TILE-10,bw=2*TILE-4,bh=26;P('#5a3820',bx,by,bw,bh);P('#2d4a3a',bx+2,by+2,bw-4,bh-4);
-   const pts=[[4,18],[10,12],[16,15],[22,7],[28,10],[34,5],[40,8]];for(let k=1;k<pts.length;k++){const [a1,b1]=pts[k-1],[a2,b2]=pts[k];for(let t=0;t<=1;t+=.1)P(k%2?'#ff7a6e':'#7eaaff',bx+Math.round(a1+(a2-a1)*t),by+Math.round(b1+(b2-b1)*t))}
-   P('#f2ead9',bx+4,by+4,10,1);P('#f2ead9',bx+4,by+6,6,1);P('#ffffff',bx-1,by-2,bw+2,2)}
-  x.fillStyle='rgba(0,0,0,.18)';x.fillRect(TILE,2*TILE,(cols-2)*TILE,3);   // 벽 아래 그림자
-  // 물건들
+  // 시세판: 금박 액자 칠판
+  {const bx=6*TILE+2,by=TILE-8,bw=2*TILE-4,bh=26;P('#a8823a',bx-1,by-1,bw+2,bh+2);P('#e0bf5a',bx-1,by-1,bw+2,1);P('#c9a24a',bx,by,bw,bh);P('#24302a',bx+2,by+2,bw-4,bh-4);
+   const pts=[[4,18],[10,12],[16,15],[22,7],[28,10],[34,5],[40,8]];for(let k=1;k<pts.length;k++){const [a1,b1]=pts[k-1],[a2,b2]=pts[k];for(let t=0;t<=1;t+=.1)P(k%2?'#ff8a7e':'#8ec8ff',bx+Math.round(a1+(a2-a1)*t),by+Math.round(b1+(b2-b1)*t))}
+   P('#f2ead9',bx+4,by+4,10,1);P('#f2ead9',bx+4,by+6,6,1);P('#c9a24a',bx+bw/2-1,by-4,2,3)}
+  // 문에서 계산대까지 러너 카펫
+  {const rx=4*TILE+6,ry=4*TILE,rw=3*TILE-12,rh=4*TILE;P('#7a2232',rx,ry,rw,rh);P('#c9a24a',rx+2,ry+2,rw-4,rh);P('#8e2a3a',rx+3,ry+3,rw-6,rh);
+   for(let j=ry+8;j<ry+rh;j+=12){P('#c9a24a',rx+rw/2-1,j,2,4);P('#c9a24a',rx+rw/2-3,j+1,6,2)}}
+  x.fillStyle='rgba(0,0,0,.2)';x.fillRect(TILE,2*TILE,(cols-2)*TILE,3);
+  // 천장 조명 불빛
+  for(const [lx,ly] of [[3*TILE,5*TILE],[8*TILE,5*TILE]]){for(let r=26;r>0;r-=6){x.fillStyle='rgba(255,230,160,.05)';x.beginPath();x.arc(lx,ly,r,0,7);x.fill()}}
   const objs=[],add=(base,X,img,dx,dy)=>objs.push({base,x:X,draw:cx=>cx.drawImage(img,dx,dy)});
   const R2=(xx,col,a,b,w,h)=>{xx.fillStyle=col;xx.fillRect(a,b,w,h)};
-  const counter=(()=>{const cv=mkCanvas(6*TILE+2,32),q=cv.getContext('2d');R2(q,'#d9a866',1,1,6*TILE,7);R2(q,'#ecc085',1,1,6*TILE,1);R2(q,'#9a6238',1,8,6*TILE,22);for(let i=1;i<6*TILE;i+=12)R2(q,'#84502a',i,8,1,22);R2(q,'#7a4a2a',1,8,6*TILE,2);
-    R2(q,'#5a6170',90,-1+1,14,6);R2(q,'#8a93a3',92,1,10,3);R2(q,'#ffd84d',97,2,2,1);   // 계산기
-    q.drawImage(ICONS.harvest,30,-2);return addOutline(cv,.6)})();
-  const barrel=(()=>{const cv=mkCanvas(20,24),q=cv.getContext('2d');R2(q,'#8a5a32',2,3,16,19);R2(q,'#a8713f',3,3,4,19);R2(q,'#5a6170',2,6,16,2);R2(q,'#5a6170',2,17,16,2);R2(q,'#6b4428',3,1,14,3);return addOutline(cv,.6)})();
-  const plant=(()=>{const cv=mkCanvas(18,26),q=cv.getContext('2d');R2(q,'#b0603a',4,16,10,8);R2(q,'#c97a4e',4,16,3,8);leafBlobMini(q);return addOutline(cv,.6)})();
-  function leafBlobMini(q){[[9,8,6],[5,12,4],[13,12,4]].forEach(([a,b,r])=>{for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r){q.fillStyle=(i+j)<-2?'#5cb84a':'#3e8a3a';q.fillRect(a+i,b+j,1,1)}})}
-  const crate=(()=>{const cv=mkCanvas(22,22),q=cv.getContext('2d');R2(q,'#b07a45',1,3,20,18);R2(q,'#8a5a32',1,3,20,2);R2(q,'#8a5a32',1,11,20,1);R2(q,'#8a5a32',1,19,20,2);q.drawImage(CROP_ART.potato,4,-2);return addOutline(cv,.6)})();
-  add(4*TILE,TILE,counter,TILE-1,3*TILE-8);
+  // 계산대: 대리석 상판 + 월넛 패널 + 금장 + 황동 금전등록기·종
+  const counter=(()=>{const CW=6*TILE+2,cv=mkCanvas(CW,34),q=cv.getContext('2d');
+    R2(q,'#3a2418',1,10,CW-2,22);for(let i=4;i<CW-6;i+=24){R2(q,'#5a3a24',i,13,20,15);R2(q,'#4a2e1c',i+2,15,16,11);R2(q,'#c9a24a',i,13,20,1)}
+    R2(q,'#c9a24a',1,10,CW-2,1);R2(q,'#c9a24a',1,30,CW-2,2);
+    R2(q,'#f4efe6',0,4,CW,7);R2(q,'#ffffff',0,4,CW,1);for(let i=0;i<CW;i+=7)R2(q,'#d9d0c0',i,6+(i%3),3,1);R2(q,'#cfc5b2',0,10,CW,1);
+    R2(q,'#a8823a',96,-2+2,16,7);R2(q,'#c9a24a',97,0,14,4);R2(q,'#e0bf5a',97,0,14,1);R2(q,'#3a2418',99,1,10,2);R2(q,'#c9a24a',104,-2+2,2,1);   // 금전등록기
+    R2(q,'#c9a24a',122,1,5,3);R2(q,'#e0bf5a',123,0,3,1);R2(q,'#a8823a',121,4,7,1);   // 종
+    q.drawImage(ICONS.harvest,30,-4);return addOutline(cv,.6)})();
+  const barrel=(()=>{const cv=mkCanvas(20,26),q=cv.getContext('2d');R2(q,'#5a3220',2,6,16,18);R2(q,'#7f4a2c',3,6,4,18);R2(q,'#c9a24a',2,9,16,2);R2(q,'#c9a24a',2,19,16,2);R2(q,'#e0bf5a',2,9,16,1);R2(q,'#3a2010',3,4,14,3);
+    const a=CROP_ART.carrot||CROP_ART[CROPS[0].id];q.drawImage(a,10-Math.round(a.width/2),6-a.height+2);return addOutline(cv,.6)})();
+  const plant=(()=>{const cv=mkCanvas(18,28),q=cv.getContext('2d');R2(q,'#c9a24a',4,17,10,9);R2(q,'#e0bf5a',4,17,3,9);R2(q,'#a8823a',3,16,12,2);R2(q,'#a8823a',5,25,8,2);
+    [[9,8,6],[5,12,4],[13,12,4]].forEach(([a,b,r])=>{for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r){q.fillStyle=(i+j)<-2?'#5cb84a':'#3e8a3a';q.fillRect(a+i,b+j,1,1)}});return addOutline(cv,.6)})();
+  const crate=(()=>{const cv=mkCanvas(22,22),q=cv.getContext('2d');R2(q,'#c98f4e',1,6,20,15);for(let j=7;j<20;j+=3)for(let i=1;i<21;i+=4)R2(q,'#a8713f',i+((j/3|0)%2)*2,j,2,1);R2(q,'#8a5a32',1,6,20,2);R2(q,'#8a5a32',1,19,20,2);R2(q,'#c9a24a',9,3,4,4);
+    q.drawImage(CROP_ART.potato,4,-1);return addOutline(cv,.6)})();
+  add(4*TILE,TILE,counter,TILE-1,3*TILE-10);
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],base=(ty+1)*TILE,X=tx*TILE;
-    if(ch==='b') add(base,X,barrel,X+2,base-23);
-    if(ch==='p') add(base,X,plant,X+3,base-25);
+    if(ch==='b') add(base,X,barrel,X+2,base-25);
+    if(ch==='p') add(base,X,plant,X+3,base-27);
     if(ch==='x') add(base,X,crate,X+1,base-21);}
   const tirul=makeTirul();
-  objs.push({base:3*TILE,x:4*TILE,draw:cx=>{const bob=Math.floor(performance.now()/500)%2;cx.drawImage(tirul,4*TILE+12-Math.floor(tirul.width/2),3*TILE-6-tirul.height-bob)}});
+  objs.push({base:3*TILE,x:4*TILE,draw:cx=>{const bob=Math.floor(performance.now()/500)%2;cx.drawImage(tirul,4*TILE+12-Math.floor(tirul.width/2),3*TILE-8-tirul.height-bob)}});
   objs.sort((a,b)=>a.base-b.base||a.x-b.x);
   return {id:'shopIn',indoor:true,map:M,cols,rows,W,H,ground:c,objects:objs,solid:new Set(['w','s','M','N','C','b','p','x']),npc:tirul};
 }
-
 
 /* ===== 건물 안: 대장간 (마이새) =====
    w 벽, t 공구 벽, F 화로, A 모루, N 마이새, R 석탄통, S 갑옷 거치대, D 나가는 문 */
@@ -1172,48 +1193,71 @@ function makeMaise(){   // 마이새: 머리띠, 덥수룩한 수염, 굵은 팔
 function buildSmithInterior(){
   const M=SMITH_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  // 바닥: 반들반들한 큰 슬레이트 타일 + 황동 줄눈
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const gx=Math.floor(px/24),gy=Math.floor(py/24),v=hash3(gx,gy,41);
+    let col=v<.33?'#4a505c':v<.66?'#525866':'#474c58';const lx=px%24,ly=py%24;
+    if(lx+ly<6&&lx<5&&ly<5)col=mix(col,'#ffffff',.08);if(hash3(px,py,42)<.03)col=mix(col,'#000000',.15);
+    if(lx===0||ly===0)col='#2e323a';if((lx===0&&ly===0))col='#c9a24a';P(col,px,py)}
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
     const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
-    // 돌바닥
-    for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++){const px=ox+i,py=oy+j,row=Math.floor(py/12),off=(row%2)*6,joint=(px+off)%12===0||py%12===11;
-      let col=joint?'#4a4f5a':['#6f7684','#767d8b','#6a717e'][Math.floor(hash3(Math.floor((px+off)/12),row,12)*3)];if(!joint&&py%12===0)col=mix(col,'#ffffff',.12);P(col,px,py)}
     if(ch==='w'){
-      if(ty===0){P('#2a2c34',ox,oy,TILE,TILE);P('#3e424e',ox,oy+TILE-4,TILE,4)}
-      else if(ty===rows-1){P('#2a2c34',ox,oy+6,TILE,TILE-6);P('#4a4f5a',ox,oy+4,TILE,3)}
-      else{P('#34373f',ox,oy,TILE,TILE);P(tx===0?'#4a4f5a':'#2a2c34',tx===0?ox+TILE-3:ox,oy,3,TILE)}
+      if(ty===0){P('#1c1e24',ox,oy,TILE,TILE);P('#3a2418',ox,oy+TILE-7,TILE,4);P('#c9a24a',ox,oy+TILE-7,TILE,1);P('#4a2e1c',ox,oy+TILE-3,TILE,3)}
+      else if(ty===rows-1){P('#1c1e24',ox,oy+6,TILE,TILE-6);P('#3a2418',ox,oy+4,TILE,3);P('#c9a24a',ox,oy+4,TILE,1)}
+      else{P('#24262e',ox,oy,TILE,TILE);P(tx===0?'#3a2418':'#1c1e24',tx===0?ox+TILE-4:ox,oy,4,TILE);P('#c9a24a',tx===0?ox+TILE-4:ox+3,oy,1,TILE)}
     }
-    if(ch==='t'||ch==='F'){   // 돌벽
-      for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++){const px=ox+i,py=oy+j,row=Math.floor(py/6),off=(row%2)*5;P((px+off)%10===0||py%6===5?'#3e424e':'#5a5f6c',px,py)}
-      P('rgba(0,0,0,.3)',ox,oy+TILE-3,TILE,3);
+    if(ch==='t'||ch==='F'){   // 짙은 붉은 벽돌 + 월넛 징두리
+      for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++){const px=ox+i,py=oy+j,row=Math.floor(py/5),off=(row%2)*5,mortar=(px+off)%10===0||py%5===4;
+        P(mortar?'#3a2c2a':(hash3(Math.floor((px+off)/10),row,43)<.5?'#6e3a30':'#7a4236'),px,py)}
+      P('#3a2418',ox,oy+TILE-8,TILE,8);for(let i=ox+2;i<ox+TILE;i+=6)P('#4a2e1c',i,oy+TILE-7,3,6);P('#c9a24a',ox,oy+TILE-9,TILE,1);
     }
-    if(ch==='t'){   // 벽에 걸린 망치·집게
-      P('#6b4428',ox+6,oy+4,2,12);P('#8a93a3',ox+3,oy+3,8,4);P('#b4bac4',ox+3,oy+3,8,1);
-      P('#8a93a3',ox+15,oy+4,1,13);P('#8a93a3',ox+18,oy+4,1,13);P('#8a93a3',ox+15,oy+4,4,1);P('#5a3820',ox+15,oy+13,4,4);
+    if(ch==='t'){   // 월넛 공구판에 가지런히 걸린 공구
+      P('#4a2e1c',ox+1,oy+1,TILE-2,13);P('#5a3a24',ox+2,oy+2,TILE-4,11);P('#c9a24a',ox+1,oy+1,TILE-2,1);
+      const k=tx%3;
+      if(k===0){P('#7a4a2a',ox+7,oy+4,2,8);P('#aab2c0',ox+4,oy+3,8,3);P('#dfe4ec',ox+4,oy+3,8,1)}            // 망치
+      if(k===1){P('#aab2c0',ox+8,oy+3,1,9);P('#aab2c0',ox+11,oy+3,1,9);P('#aab2c0',ox+8,oy+3,4,1);P('#3a2418',ox+8,oy+9,4,3)}   // 집게
+      if(k===2){P('#dfe4ec',ox+11,oy+2,2,8);P('#c9a24a',ox+9,oy+10,6,1);P('#3a2418',ox+11,oy+11,2,2)}         // 검
+      P('#c9a24a',ox+17,oy+4,2,2);P('#c9a24a',ox+17,oy+9,2,2);
     }
-    if(ch==='D'){P('#1a1a20',ox+2,oy,TILE-4,TILE);P('#6b4428',ox+3,oy+2,TILE-6,TILE-4);for(let j=4;j<TILE-2;j+=4)P('#8a5a34',ox+3,oy+j,TILE-6,1)}
+    if(ch==='D'){P('#121216',ox+2,oy,TILE-4,TILE);P('#5a3a24',ox+3,oy+2,TILE-6,TILE-4);for(let j=4;j<TILE-2;j+=4)P('#4a2e1c',ox+3,oy+j,TILE-6,1);P('#2e323a',ox+3,oy+6,TILE-6,2);P('#2e323a',ox+3,oy+16,TILE-6,2);P('#c9a24a',ox+TILE-7,oy+11,2,2)}
   }
-  x.fillStyle='rgba(0,0,0,.22)';x.fillRect(TILE,2*TILE,(cols-2)*TILE,3);
+  // 문에서 작업대까지 러너 카펫
+  {const rx=4*TILE+6,ry=4*TILE,rw=3*TILE-12,rh=4*TILE;P('#5a1a20',rx,ry,rw,rh);P('#c9a24a',rx+2,ry+2,rw-4,rh);P('#7a2228',rx+3,ry+3,rw-6,rh);
+   for(let j=ry+8;j<ry+rh;j+=12){P('#c9a24a',rx+rw/2-1,j,2,4);P('#c9a24a',rx+rw/2-3,j+1,6,2)}}
+  x.fillStyle='rgba(0,0,0,.25)';x.fillRect(TILE,2*TILE,(cols-2)*TILE,3);
   const objs=[],add=(base,X,img,dx,dy)=>objs.push({base,x:X,draw:cx=>cx.drawImage(img,dx,dy)});
   const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
-  // 화로 (불빛은 움직이게 따로 그림)
-  const forge=(()=>{const cv=mkCanvas(4*TILE+2,40),q=cv.getContext('2d');
-    for(let j=0;j<38;j++)for(let i=0;i<4*TILE;i++){const row=Math.floor(j/5),off=(row%2)*4;R2(q,(i+off)%8===0||j%5===4?'#5a2a20':'#8a3e2c',i+1,j+1,1,1)}
-    R2(q,'#1a0e0a',20,14,56,20);R2(q,'#3a3f4c',1,1,4*TILE,4);R2(q,'#555c6c',1,1,4*TILE,1);return addOutline(cv,.6)})();
-  objs.push({base:2*TILE,x:3*TILE,draw:cx=>{cx.drawImage(forge,3*TILE-1,2*TILE-40);
-    const t=performance.now()/120;for(let k=0;k<14;k++){const fx=3*TILE+22+((k*37)%52),h=4+Math.floor((Math.sin(t+k*1.7)+1)*4);cx.fillStyle=k%3?'#ff8a1f':'#ffd84d';cx.fillRect(fx,2*TILE-7-h,3,h)}
+  // 화로: 다듬은 돌 + 구리 후드 + 아치형 화구
+  const forge=(()=>{const FW=4*TILE+2,cv=mkCanvas(FW,46),q=cv.getContext('2d');
+    R2(q,'#b8693a',14,0,FW-28,4);R2(q,'#d98a52',14,0,FW-28,1);R2(q,'#a85a30',8,4,FW-16,8);R2(q,'#d98a52',8,4,FW-16,1);for(let i=12;i<FW-12;i+=8)R2(q,'#8a4a28',i,6,1,6);R2(q,'#c9a24a',6,12,FW-12,2);
+    for(let j=14;j<44;j++)for(let i=2;i<FW-2;i++){const row=Math.floor((j-14)/6),off=(row%2)*6;R2(q,(i+off)%12===0||(j-14)%6===5?'#5a5f6c':'#8a909c',i,j,1,1)}
+    R2(q,'#a3a9b4',2,14,FW-4,1);
+    for(let j=0;j<22;j++){const half=j<6?Math.round(Math.sqrt(36-(6-j)*(6-j))*5):30;R2(q,'#140a08',FW/2-half,20+j,half*2,1)}
+    R2(q,'#3a1a10',FW/2-28,38,56,4);R2(q,'#c9a24a',FW/2-30,42,60,2);R2(q,'#e0bf5a',FW/2-30,42,60,1);
+    return addOutline(cv,.55)})();
+  objs.push({base:2*TILE,x:3*TILE,draw:cx=>{const X0=3*TILE-1,Y0=2*TILE-46,cxm=X0+2*TILE+1;cx.drawImage(forge,X0,Y0);const t=performance.now()/120;
+    cx.fillStyle='rgba(255,120,30,.4)';cx.fillRect(cxm-26,Y0+30,52,12);
+    for(let k=0;k<12;k++){const fx=cxm-24+k*4,h=5+Math.floor((Math.sin(t+k*1.7)+1)*4.5);cx.fillStyle='#ff7a1a';cx.fillRect(fx,Y0+41-h,3,h);cx.fillStyle='#ffd84d';cx.fillRect(fx+1,Y0+41-Math.max(2,h-4),1,Math.max(2,h-4))}
     cx.fillStyle='rgba(255,140,40,.08)';cx.fillRect(2*TILE,2*TILE,6*TILE,3*TILE)}});
-  const anvil=(()=>{const cv=mkCanvas(26,20),q=cv.getContext('2d');R2(q,'#4a4f5a',2,3,22,5);R2(q,'#6f7684',2,3,22,1);R2(q,'#4a4f5a',8,8,10,5);R2(q,'#3a3f4c',5,13,16,5);R2(q,'#4a4f5a',22,4,3,2);return addOutline(cv,.6)})();
-  const coal=(()=>{const cv=mkCanvas(20,24),q=cv.getContext('2d');R2(q,'#6b4428',2,5,16,17);R2(q,'#8a5a34',3,5,3,17);R2(q,'#3a3f4c',2,8,16,2);R2(q,'#3a3f4c',2,17,16,2);R2(q,'#1a1a20',3,2,14,4);R2(q,'#3a3f4c',6,2,2,1);return addOutline(cv,.6)})();
-  const stand=(()=>{const cv=mkCanvas(20,30),q=cv.getContext('2d');R2(q,'#6b4428',9,10,2,18);R2(q,'#6b4428',4,26,12,2);R2(q,'#8a93a3',4,6,12,12);R2(q,'#b4bac4',4,6,12,2);R2(q,'#6f7684',8,8,4,8);R2(q,'#8a93a3',6,1,8,5);R2(q,'#b4bac4',6,1,8,1);return addOutline(cv,.6)})();
+  const anvil=(()=>{const cv=mkCanvas(26,24),q=cv.getContext('2d');R2(q,'#6b4428',6,13,14,10);R2(q,'#8a5a34',6,13,14,2);for(let i=8;i<20;i+=4)R2(q,'#5a3820',i,16,1,7);
+    R2(q,'#3a3f4c',2,3,20,5);R2(q,'#c6ccd6',2,3,20,1);R2(q,'#5a606c',8,8,10,5);R2(q,'#3a3f4c',20,4,5,2);R2(q,'#c6ccd6',20,4,5,1);return addOutline(cv,.6)})();
+  const coal=(()=>{const cv=mkCanvas(20,24),q=cv.getContext('2d');R2(q,'#a8823a',3,6,14,16);R2(q,'#c9a24a',4,6,3,16);R2(q,'#e0bf5a',3,6,14,1);R2(q,'#7a5e28',3,20,14,2);R2(q,'#1a1a20',4,3,12,4);R2(q,'#3a3f4c',6,3,2,1);R2(q,'#3a3f4c',11,4,2,1);
+    R2(q,'#c9a24a',1,9,2,4);R2(q,'#c9a24a',17,9,2,4);return addOutline(cv,.6)})();
+  const stand=(()=>{const cv=mkCanvas(22,32),q=cv.getContext('2d');R2(q,'#3a2418',10,14,2,14);R2(q,'#3a2418',4,28,14,3);R2(q,'#c9a24a',4,28,14,1);
+    R2(q,'#9aa2b0',4,7,14,13);R2(q,'#dfe4ec',4,7,14,2);R2(q,'#7a828f',9,9,4,9);R2(q,'#c9a24a',4,19,14,1);R2(q,'#8e2a3a',6,20,10,5);R2(q,'#b0404f',6,20,3,5);
+    R2(q,'#9aa2b0',6,1,10,6);R2(q,'#dfe4ec',6,1,10,1);R2(q,'#2e323a',8,4,6,1);R2(q,'#c9a24a',10,0,2,1);return addOutline(cv,.6)})();
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],base=(ty+1)*TILE,X=tx*TILE;
-    if(ch==='A') add(base,X,anvil,X-1,base-20);
+    if(ch==='A') add(base,X,anvil,X-1,base-24);
     if(ch==='R') add(base,X,coal,X+2,base-23);
-    if(ch==='S') add(base,X,stand,X+2,base-29);}
-  const bench=(()=>{const cv=mkCanvas(3*TILE+2,30),q=cv.getContext('2d');R2(q,'#8a5a34',1,1,3*TILE,7);R2(q,'#b07a45',1,1,3*TILE,1);R2(q,'#6b4428',1,8,3*TILE,20);for(let i=1;i<3*TILE;i+=12)R2(q,'#5a3820',i,8,1,20);R2(q,'#4a2e1c',1,8,3*TILE,2);
-    R2(q,'#6b4428',14,-1,2,6);R2(q,'#8a93a3',10,-2,10,3);R2(q,'#ffb347',40,0,10,4);R2(q,'#ffd84d',41,0,8,1);return addOutline(cv,.6)})();
-  add(4*TILE,4*TILE,bench,4*TILE-1,3*TILE-8);
+    if(ch==='S') add(base,X,stand,X+1,base-31);}
+  // 작업대: 월넛 진열장 + 유리 상판 + 벨벳 위 강화석
+  const bench=(()=>{const BW=3*TILE+2,cv=mkCanvas(BW,32),q=cv.getContext('2d');
+    R2(q,'#3a2418',1,10,BW-2,20);for(let i=4;i<BW-6;i+=24){R2(q,'#5a3a24',i,13,20,14);R2(q,'#4a2e1c',i+2,15,16,10);R2(q,'#c9a24a',i,13,20,1)}R2(q,'#c9a24a',1,28,BW-2,2);
+    R2(q,'#5a3a24',0,2,BW,9);R2(q,'#c9a24a',0,2,BW,1);R2(q,'#7a2232',3,4,BW-6,6);R2(q,'rgba(200,230,255,.35)',3,4,BW-6,6);R2(q,'#ffffff',4,4,10,1);
+    for(const sx of [14,30,46,60]){R2(q,'#4f7fa8',sx,6,4,3);R2(q,'#7aa0c8',sx,6,3,2);R2(q,'#d4ecff',sx,6,1,1)}
+    R2(q,'#aab2c0',40,-2+2,2,3);return addOutline(cv,.6)})();
+  add(4*TILE,4*TILE,bench,4*TILE-1,3*TILE-10);
   const maise=makeMaise();
-  objs.push({base:3*TILE,x:5*TILE,draw:cx=>{const bob=Math.floor(performance.now()/650)%2;cx.drawImage(maise,5*TILE+12-Math.floor(maise.width/2),3*TILE-5-maise.height-bob)}});
+  objs.push({base:3*TILE,x:5*TILE,draw:cx=>{const bob=Math.floor(performance.now()/650)%2;cx.drawImage(maise,5*TILE+12-Math.floor(maise.width/2),3*TILE-7-maise.height-bob)}});
   objs.sort((a,b)=>a.base-b.base||a.x-b.x);
   return {id:'smithIn',indoor:true,map:M,cols,rows,W,H,ground:c,objects:objs,solid:new Set(['w','t','F','A','N','R','S','C']),npc:maise};
 }
