@@ -1942,7 +1942,7 @@ function doAction(){
   else if(tg.type==='npc3') talkDwol();
   else if(tg.type==='npc4') talkSunday();
   else if(tg.type==='peer') openPeerMenu(tg.uid);
-  else if(tg.type==='rank') openWin('골드 순위판',[['rank','이번 주 순위']],'rank','rank');
+  else if(tg.type==='rank'){openWin('골드 순위판',[['rank','이번 주 순위']],'rank','rank');refreshRanks()}
   else if(tg.type==='wardrobe'){openWin('옷장',[['ward','옷장']],'ward','ward');if(paidUI)paidUI.rebuild()}
   else if(tg.type==='chest'){storeSel=null;openWin('창고',[['store','창고']],'store','store')}
   else if(tg.type==='knit') openKnit();
@@ -2425,7 +2425,7 @@ const FIREBASE_CONFIG={   // Firebase 콘솔에서 받은 설정 (공개돼도 �
   measurementId:"G-JSEPJ5T9DR"
 };
 const FB_VER='12.11.0';
-var online={status:'off',user:null,api:null,ranks:[],rankErr:'',lastPush:0,pushT:null,unsubRank:null};
+var online={status:'off',user:null,api:null,ranks:[],rankErr:'',rankAt:0,rankLoading:false,lastPush:0,pushT:null,lastJson:'',lastRankKey:''};
 async function initOnline(){
   if(!FIREBASE_CONFIG){online.status='off';return}
   online.status='loading';
@@ -2437,7 +2437,7 @@ async function initOnline(){
     online.api={auth,db,U,F};online.status='ready';
     U.onAuthStateChanged(auth,async u=>{
       online.user=u;
-      if(u){await pullCloudSave();pushOnline(true);watchRanks();if(cur.id==='village')mpJoin()}else mpLeave();
+      if(u){await pullCloudSave();pushOnline(true);if(cur.id==='village')mpJoin()}else{mpLeave();online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
       renderAccount();
     });
   }catch(e){online.status='error';console.error(e)}
@@ -2463,25 +2463,39 @@ async function pullCloudSave(){
     }
   }catch(e){console.error(e)}
 }
-function pushOnline(force){   // 저장할 때마다 부르되, 서버에는 20초에 한 번만 보냄
+const PUSH_MS=90000;   // 서버 저장은 90초에 한 번 (+ 창을 닫거나 내릴 때 바로)
+function pushOnline(force){
   if(online.status!=='ready'||!online.user) return;
-  const wait=force?0:Math.max(0,20000-(Date.now()-online.lastPush));
+  const wait=force?0:Math.max(0,PUSH_MS-(Date.now()-online.lastPush));
+  clearTimeout(online.pushT);online.pushT=setTimeout(pushNow,wait);
+}
+async function pushNow(){   // 바뀐 것만 보냄: 저장이 그대로면 저장 문서를, 골드·이름·색이 그대로면 순위 문서를 건너뜀
   clearTimeout(online.pushT);
-  online.pushT=setTimeout(async()=>{
-    online.lastPush=Date.now();
-    const {db,F}=online.api,u=online.user;
-    try{
-      await F.setDoc(F.doc(db,'saves',u.uid),{json:JSON.stringify(state),savedAt:state.savedAt||Date.now()});
-      await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name:(state.name.trim()||'농부').slice(0,12),gold:Math.floor(state.gold),colors:state.colors,updatedAt:F.serverTimestamp()});
-    }catch(e){console.error(e)}
-  },wait);
+  if(online.status!=='ready'||!online.user) return;
+  online.lastPush=Date.now();
+  const {db,F}=online.api,u=online.user;
+  try{
+    const json=JSON.stringify(state);
+    if(json!==online.lastJson){await F.setDoc(F.doc(db,'saves',u.uid),{json,savedAt:state.savedAt||Date.now()});online.lastJson=json}
+    const name=(state.name.trim()||'농부').slice(0,12),gold=Math.floor(state.gold),key=JSON.stringify([state.season,name,gold,state.colors]);
+    if(key!==online.lastRankKey){await F.setDoc(F.doc(db,'seasons',String(state.season),'players',u.uid),{name,gold,colors:state.colors,updatedAt:F.serverTimestamp()});online.lastRankKey=key}
+  }catch(e){console.error(e)}
 }
-function watchRanks(){
+async function refreshRanks(force){   // 순위는 순위판을 열 때만 한 번 불러옴 (15초 안에 다시 열면 그대로 보여 줌)
+  if(online.status!=='ready'||!online.user) return;
+  if(!force&&Date.now()-online.rankAt<15000) return;
+  online.rankLoading=true;if(shopOpen&&curBld==='rank')renderRank();
   const {db,F}=online.api;
-  if(online.unsubRank) online.unsubRank();
-  const q=F.query(F.collection(db,'seasons',String(seasonId()),'players'),F.orderBy('gold','desc'),F.limit(10));
-  online.unsubRank=F.onSnapshot(q,snap=>{online.ranks=snap.docs.map(d=>({uid:d.id,...d.data()}));online.rankErr='';if(shopOpen&&curBld==='rank')renderRank()},e=>{online.rankErr='순위를 불러오지 못했어요';console.error(e)});
+  try{
+    await pushNow();
+    const q=F.query(F.collection(db,'seasons',String(seasonId()),'players'),F.orderBy('gold','desc'),F.limit(10));
+    const snap=await F.getDocs(q);
+    online.ranks=snap.docs.map(d=>({uid:d.id,...d.data()}));online.rankErr='';online.rankAt=Date.now();
+  }catch(e){online.rankErr='순위를 불러오지 못했어요';console.error(e)}
+  online.rankLoading=false;if(shopOpen&&curBld==='rank')renderRank();
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pushNow()});
+window.addEventListener('pagehide',()=>pushNow());
 
 /* ===== 시즌: 매주 월요일 00시(한국시간)에 초기화 ===== */
 const seasonId=(ms=now())=>Math.floor((dayIdx(ms)+3)/7);   // 1970-01-01은 목요일 → +3 하면 월요일이 주의 시작
@@ -2509,7 +2523,8 @@ function renderRank(){
       el('div',{class:'irow'},el('span',{text:`내 골드 (${state.name.trim()||'농부'})`}),el('span',{class:'acc',text:`${won(state.gold)}골드`})));
   }else{
     if(online.rankErr) box.append(el('div',{class:'small',text:online.rankErr}));
-    if(!online.ranks.length) box.append(el('div',{class:'small',text:'아직 순위에 오른 사람이 없어요.'}));
+    if(online.rankLoading) box.append(el('div',{class:'small',text:'순위를 불러오는 중...'}));
+    else if(!online.ranks.length) box.append(el('div',{class:'small',text:'아직 순위에 오른 사람이 없어요.'}));
     online.ranks.forEach((p,i)=>{
       const av=el('canvas',{style:'width:30px;image-rendering:pixelated;flex:none'});
       const col={...DEFAULT_COLORS};if(p.colors&&typeof p.colors==='object')for(const k in col)if(typeof p.colors[k]==='string'&&/^#[0-9a-fA-F]{6}$/.test(p.colors[k]))col[k]=p.colors[k];
@@ -2587,6 +2602,7 @@ function mpJoin(){
   const {D}=online.rt,uid=online.user.uid,me=R('presence/'+uid);
   mp.joined=true;
   D.onDisconnect(me).remove();
+  mp.lookKey=JSON.stringify(myLook());mp.posKey='';mp.lastBeat=Date.now();
   D.set(me,{...myLook(),x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy,mv:false,ts:D.serverTimestamp()});
   mp.unsubP=D.onValue(R('presence'),snap=>{
     const v=snap.val()||{},seen={};
@@ -2604,12 +2620,14 @@ function mpLeave(){
   mp.joined=false;if(mp.unsubP){mp.unsubP();mp.unsubP=null}mp.others={};
   if(rtReady()) online.rt.D.remove(R('presence/'+online.user.uid));
 }
-function mpTick(){   // 움직이면 0.15초마다, 가만히 있으면 3초마다 내 위치 보내기
+function mpTick(){   // 위치는 바뀔 때만 0.3초마다, 모습(이름·색·장비)은 바뀔 때만, 가만히 있으면 30초마다 생존 신호
   if(!mp.joined||!rtReady()) return;
-  const t=Date.now(),moved=Math.abs(player.x-mp.lastX)+Math.abs(player.y-mp.lastY)>0.5;
-  if((moved&&t-mp.lastSend>150)||t-mp.lastSend>3000){
-    mp.lastSend=t;mp.lastX=player.x;mp.lastY=player.y;
-    online.rt.D.update(R('presence/'+online.user.uid),{...myLook(),x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy,mv:player.moving,ts:online.rt.D.serverTimestamp()});
+  const t=Date.now(),pos={x:Math.round(player.x),y:Math.round(player.y),fx:player.fx,fy:player.fy,mv:player.moving},pk=JSON.stringify(pos);
+  const look=myLook(),lk=JSON.stringify(look),D=online.rt.D;
+  if(lk!==mp.lookKey){mp.lookKey=lk;D.update(R('presence/'+online.user.uid),look)}
+  if((pk!==mp.posKey&&t-mp.lastSend>300)||t-mp.lastSend>30000){
+    mp.lastSend=t;mp.posKey=pk;
+    D.update(R('presence/'+online.user.uid),t-mp.lastBeat>30000?(mp.lastBeat=t,{...pos,ts:D.serverTimestamp()}):pos);
   }
   for(const o of Object.values(mp.others)){o.x+=(o.tx-o.x)*0.25;o.y+=(o.ty-o.y)*0.25}
 }
