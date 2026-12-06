@@ -144,6 +144,13 @@ summary{color:var(--sub)}
 .duelbtn.wait{background:#c0392b;color:#fff}
 .duelbtn.go{background:#3fa34d;color:#fff}
 #duelTrade .box{text-align:left}
+#arc{position:fixed;inset:0;z-index:14;display:flex;align-items:center;justify-content:center;background:rgba(8,12,20,.5);padding:10px}
+#arc[hidden]{display:none}
+.arcbox{width:min(380px,100%);text-align:center;max-height:96vh}
+#arcCv{display:block;width:100%;max-width:300px;margin:0 auto;aspect-ratio:180/220;image-rendering:pixelated;touch-action:none;user-select:none;-webkit-user-select:none}
+.arcinfo{white-space:pre-line;margin:8px 2px;text-align:left;line-height:1.45}
+.arcctl{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.arcctl .btn{flex:1 1 30%;min-height:44px}
 #knit{position:fixed;inset:0;z-index:14;display:flex;align-items:center;justify-content:center;background:rgba(8,12,20,.4);padding:12px}
 #knit[hidden]{display:none}
 .knitbox{text-align:center;width:min(360px,100%)}
@@ -225,6 +232,12 @@ summary{color:var(--sub)}
 </div>
 <div id="tip" class="px" hidden></div>
 <div id="dlg" class="px" hidden></div>
+<div id="arc" hidden><div class="pkbox px arcbox">
+  <div class="pkhead"><b id="arcTitle">게임장</b><button class="btn" id="arcClose" type="button">나가기</button></div>
+  <canvas id="arcCv" width="180" height="220"></canvas>
+  <div class="small arcinfo" id="arcInfo"></div>
+  <div id="arcCtl" class="arcctl"></div>
+</div></div>
 <div id="duel" hidden><div class="pkbox px duelbox">
   <div class="pkhead"><b id="duelTitle">대결</b></div>
   <div id="duelMsg" class="dlgtext"></div>
@@ -293,7 +306,7 @@ const DEFAULT_COLORS={body:'#f4f8ff',eyes:'#2b2b3a',ears:'#ff6b81',scarf:'#f2b75
 /* ===== 저장/불러오기 ===== */
 const newUid=()=>Array.from({length:8},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
 function freshState(){
-  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},
+  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},
     colors:{...DEFAULT_COLORS},
     owned:Object.fromEntries(GEAR.map(g=>[g.id,false])),glv:Object.fromEntries(GEAR.map(g=>[g.id,1])),worn:Object.fromEntries(GEAR.map(g=>[g.id,false])),
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
@@ -321,6 +334,7 @@ function load(){
     if(s.attend&&Number.isFinite(s.attend.day)) base.attend={day:s.attend.day,count:Math.max(0,s.attend.count|0),streak:Math.max(0,s.attend.streak|0)};
     if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
     if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
+    if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
     if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
     if(Number.isFinite(s.gold)) base.gold=s.gold;
     if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;
@@ -1050,7 +1064,7 @@ function buildVillageScene(){
     x.fillStyle='rgba(70,90,140,.2)';for(const b of Object.values(BUILDINGS)) x.fillRect(b.x*TILE+4,(b.y+3)*TILE,72,4);
     for(let ty=0;ty<MAP_H;ty++)for(let tx=0;tx<MAP_W;tx++){const ch=VMAP[ty][tx];if(ch==='X')shadow(tx*TILE+15,(ty+1)*TILE-3,14,4);if(ch==='L')shadow(tx*TILE+14,(ty+1)*TILE-2,5,2)}
   }});
-  return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','c','d','L','X','Q','V','U'])};
+  return {id:'village',map:VMAP,ground,objects:objs,solid:new Set(['T','B','1','2','3','4','d','L','X','Q','V','U'])};
 }
 const SCENES={farm:{id:'farm',map:MAP,ground:GROUND,objects:OBJECTS,solid:SOLID},village:null};
 cur=SCENES.farm;
@@ -1539,6 +1553,234 @@ function talkTirul(text){
   ]);
 }
 
+/* ===== 게임장 =====
+   w 벽, n 네온 벽, 1 간식 받기 기계, 2 슬롯머신, 3 짝 맞추기 기계, p 화분, L 소파, D 나가는 문 */
+const ARCADE_MAP=[
+  "wwwwwwwwwww",
+  "wn1nn2nn3nw",
+  "w.........w",
+  "w.........w",
+  "w.........w",
+  "wp.......pw",
+  "wLL.....LLw",
+  "w.........w",
+  "wwwwwDwwwww"
+];
+const ARC_DAILY=5;   // 실력 게임(간식 받기·짝 맞추기)은 하루에 게임마다 5판
+const ARC_GAMES={
+  '1':{id:'catch', name:'포로 간식 받기',fee:100,col:'#ff5fa2',scr:'#ffd84d'},
+  '2':{id:'slot',  name:'포로 슬롯',     fee:0,  col:'#ffd84d',scr:'#5fd3b8'},
+  '3':{id:'memory',name:'짝 맞추기',     fee:100,col:'#5ab0ff',scr:'#ff9db4'}
+};
+const ARC_BY=Object.fromEntries(Object.values(ARC_GAMES).map(g=>[g.id,g]));
+function buildArcadeInterior(){
+  const M=ARCADE_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
+  const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  // 바닥: 남색 카펫에 작은 별·동그라미 무늬
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){let col=((px>>1)+(py>>1))%2?'#232a4a':'#20274a';if((px%12===6)&&(py%12===6))col=['#ff5fa2','#5fd3b8','#ffd84d','#5ab0ff'][(Math.floor(px/12)+Math.floor(py/12))%4];
+    else if(((px+6)%12===0&&(py%12===0)))col='#2e3866';P(col,px,py)}
+  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
+    const ch=M[ty][tx],ox=tx*TILE,oy=ty*TILE;
+    if(ch==='w'){
+      if(ty===0){P('#1a1430',ox,oy,TILE,TILE);P('#2e2450',ox,oy+TILE-7,TILE,4);P('#c9a24a',ox,oy+TILE-7,TILE,1);P('#3a2e60',ox,oy+TILE-3,TILE,3)}
+      else if(ty===rows-1){P('#1a1430',ox,oy+6,TILE,TILE-6);P('#2e2450',ox,oy+4,TILE,3);P('#c9a24a',ox,oy+4,TILE,1)}
+      else{P('#1e1838',ox,oy,TILE,TILE);P(tx===0?'#3a2e60':'#1a1430',tx===0?ox+TILE-4:ox,oy,4,TILE);P('#c9a24a',tx===0?ox+TILE-4:ox+3,oy,1,TILE)}
+    }
+    if('n123'.includes(ch)){   // 보라 벽 + 네온 줄
+      for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++)P((ox+i)%8===0?'#2a2148':'#33295a',ox+i,oy+j);
+      P('#ff5fa2',ox,oy+4,TILE,1);P('rgba(255,95,162,.35)',ox,oy+3,TILE,1);P('rgba(255,95,162,.35)',ox,oy+5,TILE,1);
+      P('#5fd3b8',ox,oy+8,TILE,1);P('rgba(95,211,184,.3)',ox,oy+9,TILE,1);
+      P('#2e2450',ox,oy+TILE-8,TILE,8);P('#c9a24a',ox,oy+TILE-9,TILE,1);for(let i=ox+2;i<ox+TILE;i+=6)P('#3a2e60',i,oy+TILE-7,3,6);
+    }
+    if(ch==='D'){P('#121020',ox+2,oy,TILE-4,TILE);P('#3a2e60',ox+3,oy+2,TILE-6,TILE-4);P('#4a3c78',ox+5,oy+4,TILE-10,7);P('#4a3c78',ox+5,oy+13,TILE-10,7);P('#c9a24a',ox+TILE-7,oy+11,2,2);P('#ff5fa2',ox+3,oy+2,TILE-6,1)}
+  }
+  {const F={G:["111","100","101","111"],A:["010","101","111","101"],M:["101","111","101","101"],E:["111","110","100","111"]};let gx=3*TILE+6,gy=TILE+11;   // 네온 간판 GAME
+   for(const L of 'GAME'){F[L].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){P('rgba(255,216,77,.35)',gx+i*2-1,gy+j*2-1,4,4)}}));gx+=9}gx=3*TILE+6;
+   for(const L of 'GAME'){F[L].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1')P('#ffd84d',gx+i*2,gy+j*2,2,2)}));gx+=9}}
+  // 입구 러너 카펫
+  {const rx=4*TILE+6,ry=3*TILE,rw=3*TILE-12,rh=5*TILE;P('#5a1a40',rx,ry,rw,rh);P('#c9a24a',rx+2,ry+2,rw-4,rh);P('#7a2252',rx+3,ry+3,rw-6,rh);
+   for(let j=ry+8;j<ry+rh;j+=12){P('#c9a24a',rx+rw/2-1,j,2,4);P('#c9a24a',rx+rw/2-3,j+1,6,2)}}
+  x.fillStyle='rgba(0,0,0,.25)';x.fillRect(TILE,2*TILE,(cols-2)*TILE,3);
+  const objs=[],add=(base,X,img,dx,dy)=>objs.push({base,x:X,draw:cx=>cx.drawImage(img,dx,dy)});
+  const R2=(q,col,a,b,w,h)=>{q.fillStyle=col;q.fillRect(a,b,w,h)};
+  // 게임기
+  const cab=(g)=>{const cv=mkCanvas(TILE+2,46),q=cv.getContext('2d');
+    R2(q,'#2a2238',2,4,TILE-2,41);R2(q,'#3a3050',3,4,TILE-4,41);R2(q,g.col,2,4,2,41);R2(q,g.col,TILE-2,4,2,41);
+    R2(q,g.col,1,0,TILE,6);R2(q,'#ffffff',4,2,TILE-6,2);R2(q,'#1a1428',5,9,TILE-8,14);
+    R2(q,'#c9a24a',2,25,TILE-2,1);R2(q,'#1e1830',3,26,TILE-4,6);R2(q,'#e8394f',7,27,3,3);R2(q,'#5ab0ff',13,27,3,3);R2(q,'#ffd84d',18,28,2,2);
+    R2(q,'#2a2238',5,34,TILE-8,9);R2(q,'#c9a24a',10,37,4,1);R2(q,'#1a1428',3,43,TILE-4,2);return addOutline(cv,.6)};
+  for(let tx=0;tx<cols;tx++){const g=ARC_GAMES[M[1][tx]];if(!g) continue;const img=cab(g),X=tx*TILE;
+    objs.push({base:2*TILE,x:X,draw:cx=>{cx.drawImage(img,X-1,2*TILE-46);const t=performance.now()/1000,sx=X+5,sy=2*TILE-46+9;
+      cx.fillStyle=g.scr;cx.globalAlpha=.55+.25*Math.sin(t*3+tx);cx.fillRect(sx,sy,TILE-8,14);cx.globalAlpha=1;
+      cx.fillStyle='#ffffff';const k=Math.floor(t*4+tx)%4;cx.fillRect(sx+2+k*4,sy+5,3,3);
+      cx.fillStyle='rgba(255,255,255,.06)';cx.fillRect(X-4,2*TILE,TILE+8,10)}});}
+  const plant=(()=>{const cv=mkCanvas(18,28),q=cv.getContext('2d');R2(q,'#c9a24a',4,17,10,9);R2(q,'#e0bf5a',4,17,3,9);R2(q,'#a8823a',3,16,12,2);R2(q,'#a8823a',5,25,8,2);
+    [[9,8,6],[5,12,4],[13,12,4]].forEach(([a,b,r])=>{for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<=r*r){q.fillStyle=(i+j)<-2?'#5cb84a':'#3e8a3a';q.fillRect(a+i,b+j,1,1)}});return addOutline(cv,.6)})();
+  const sofa=(()=>{const cv=mkCanvas(2*TILE+2,24),q=cv.getContext('2d');R2(q,'#5a1a40',1,2,2*TILE,10);R2(q,'#7a2252',3,4,2*TILE-4,6);R2(q,'#8e2a62',1,10,2*TILE,9);R2(q,'#a8387a',3,11,TILE-4,4);R2(q,'#a8387a',TILE+1,11,TILE-4,4);
+    R2(q,'#5a1a40',1,6,4,14);R2(q,'#5a1a40',2*TILE-3,6,4,14);R2(q,'#c9a24a',1,19,2*TILE,1);R2(q,'#c9a24a',3,20,2,3);R2(q,'#c9a24a',2*TILE-3,20,2,3);return addOutline(cv,.6)})();
+  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],base=(ty+1)*TILE,X=tx*TILE;
+    if(ch==='p') add(base,X,plant,X+3,base-27);
+    if(ch==='L'&&M[ty][tx-1]!=='L') add(base,X,sofa,X-1,base-22);}
+  objs.sort((a,b)=>a.base-b.base||a.x-b.x);
+  return {id:'arcadeIn',indoor:true,map:M,cols,rows,W,H,ground:c,objects:objs,solid:new Set(['w','n','1','2','3','p','L'])};
+}
+
+/* ----- 게임장 공통 ----- */
+const AW=180,AH=220;
+const arc={id:null,phase:'idle',raf:0,g:null};
+function arcToday(){const d=dayIdx(now()),a=state.arcade;if(a.day!==d){a.day=d;a.plays={}}return a}
+const arcLeft=id=>ARC_DAILY-((arcToday().plays[id])|0);
+function arcBtn(text,fn,cls='btn'){const b=el('button',{class:cls,type:'button',text});b.addEventListener('click',fn);return b}
+function openArcade(id){
+  menuOpen=true;resetJoy();keys.clear();arc.id=id;$('arc').hidden=false;$('hud').style.visibility='hidden';$('arcTitle').textContent=ARC_BY[id].name;arcIntro();
+}
+function closeArcade(){
+  cancelAnimationFrame(arc.raf);arc.phase='idle';arc.id=null;arc.g=null;menuOpen=false;$('arc').hidden=true;$('hud').style.visibility='';save();
+}
+function arcSet(info,btns){$('arcInfo').textContent=info;$('arcCtl').replaceChildren(...btns)}
+const ARC_RULES={
+  catch:'떨어지는 포로 간식을 받아 먹어요! 화면을 누른 채 좌우로 움직이세요. 간식 1점, 황금 간식 3점, 뾰족한 얼음에 맞으면 하트가 줄어요. 30초 동안 받은 점수 × 6골드를 드려요.',
+  slot:'골드를 걸고 레버를 당겨요! 같은 그림 2개면 건 돈의 1.2배, 3개면 당근 4배 · 감자 6배 · 토마토 10배 · 호박 20배 · 딸기 40배 · 인삼 100배!',
+  memory:'뒤집힌 카드 16장에서 같은 작물 짝을 찾아요. 40초 안에 모두 찾으면 100골드 + 남은 시간 1초당 10골드를 드려요.'
+};
+function arcIntro(){
+  cancelAnimationFrame(arc.raf);arc.phase='intro';const id=arc.id,g=ARC_BY[id];
+  arcDrawTitle();
+  if(id==='slot'){slotIntro();return}
+  const left=arcLeft(id);
+  arcSet(`${ARC_RULES[id]}\n오늘 남은 판: ${left}/${ARC_DAILY}`,[
+    left>0?arcBtn(`시작하기 (${won(g.fee)}골드)`,()=>arcStart(id),'btn on'):arcBtn('오늘은 다 했어요 (내일 00시 초기화)',()=>{},'btn'),
+    arcBtn('나가기',closeArcade)]);
+}
+function arcDrawTitle(){
+  const x=$('arcCv').getContext('2d');x.fillStyle='#1a1430';x.fillRect(0,0,AW,AH);
+  for(let i=0;i<40;i++){x.fillStyle=['#ff5fa2','#5fd3b8','#ffd84d','#5ab0ff'][i%4];x.fillRect(hash3(i,1,9)*AW|0,hash3(i,2,9)*AH|0,2,2)}
+  const s=playerSprite('down',0);x.imageSmoothingEnabled=false;x.drawImage(s,AW/2-s.width*1.5,AH/2-s.height*1.5-10,s.width*3,s.height*3);
+  x.fillStyle='#ffd84d';x.font='bold 14px sans-serif';x.textAlign='center';x.fillText(ARC_BY[arc.id].name,AW/2,AH-30);
+}
+function arcStart(id){
+  const g=ARC_BY[id];
+  if(arcLeft(id)<=0){toast('오늘은 이 게임을 다 했어요');return}
+  if(state.gold<g.fee){toast(`골드가 부족해요 (${won(g.fee)}골드 필요)`);return}
+  state.gold-=g.fee;const a=arcToday();a.plays[id]=(a.plays[id]|0)+1;save();renderHeader();
+  if(id==='catch') catchStart();else if(id==='memory') memStart();
+}
+function arcEnd(reward,line){
+  arc.phase='end';cancelAnimationFrame(arc.raf);
+  if(reward>0){state.gold+=reward;renderHeader()}save();
+  const left=arcLeft(arc.id),fee=ARC_BY[arc.id].fee;
+  arcSet(`${line}\n${reward>0?`보상 +${won(reward)}골드!`:'아쉽게도 보상이 없어요.'}  (오늘 남은 판: ${left}/${ARC_DAILY})`,[
+    left>0?arcBtn(`한 판 더 (${won(fee)}골드)`,()=>arcStart(arc.id),'btn on'):arcBtn('오늘은 다 했어요',()=>{},'btn'),arcBtn('나가기',closeArcade)]);
+}
+function arcPos(e){const r=$('arcCv').getBoundingClientRect();return [(e.clientX-r.left)/r.width*AW,(e.clientY-r.top)/r.height*AH]}
+
+/* ----- 1. 포로 간식 받기 ----- */
+const SNACK_IMG=strSprite(["..oooo..",".oOOOOo.","oOcOOcOo","oOOOOOOo","oOOcOOOo","oOOOOcOo",".oOOOOo.","..oooo.."],{o:'#8a4a2a',O:'#d9944a',c:'#5a2a1a'});
+const GOLD_SNACK=strSprite(["..oooo..",".oOOOOo.","oOwOOOOo","oOOOOOOo","oOOOOOOo","oOOOOwOo",".oOOOOo.","..oooo.."],{o:'#a8823a',O:'#ffd84d',w:'#ffffff'});
+const SNOWBALL=strSprite(["...bb...","..bwlb..",".bwllldb","bwlllldb","bllllddb",".bldddb.","..bddb..","...bb..."],{b:'#1f4a80',w:'#ffffff',l:'#8ecbff',d:'#4f8fd0'});
+function catchStart(){
+  arc.phase='play';arc.g={x:AW/2,t:0,dur:30,score:0,hp:3,items:[],spawn:0,last:performance.now(),hurt:0,pops:[]};
+  arcSet('화면을 누른 채 좌우로 움직여요 (키보드 ←→도 돼요)',[arcBtn('그만하기',()=>arcEnd(0,'중간에 그만뒀어요.'))]);
+  const loop=ts=>{if(arc.phase!=='play'||arc.id!=='catch')return;const g=arc.g,dt=Math.min(.05,(ts-g.last)/1000);g.last=ts;catchStep(dt);catchDraw();if(arc.phase==='play')arc.raf=requestAnimationFrame(loop)};
+  arc.raf=requestAnimationFrame(loop);
+}
+function catchStep(dt){
+  const g=arc.g;g.t+=dt;g.hurt=Math.max(0,g.hurt-dt);
+  if(arc.keyL) g.x-=150*dt;if(arc.keyR) g.x+=150*dt;g.x=Math.max(12,Math.min(AW-12,g.x));
+  const k=g.t/g.dur;g.spawn-=dt;
+  if(g.spawn<=0){g.spawn=.55-.3*k;const r=Math.random(),type=r<.08?'gold':r<.08+.22+.18*k?'snow':'snack';g.items.push({x:8+Math.random()*(AW-16),y:-8,vy:55+70*k+Math.random()*30,type})}
+  for(let i=g.items.length-1;i>=0;i--){const it=g.items[i];it.y+=it.vy*dt;
+    if(it.y>AH-38&&it.y<AH-14&&Math.abs(it.x-g.x)<14){
+      if(it.type==='snow'){g.hp--;g.hurt=.5;g.pops.push({x:it.x,y:it.y,t:.6,s:'앗!'})}
+      else{const p=it.type==='gold'?3:1;g.score+=p;g.pops.push({x:it.x,y:it.y,t:.6,s:'+'+p})}
+      g.items.splice(i,1);continue}
+    if(it.y>AH+10) g.items.splice(i,1)}
+  for(let i=g.pops.length-1;i>=0;i--){g.pops[i].t-=dt;g.pops[i].y-=20*dt;if(g.pops[i].t<=0)g.pops.splice(i,1)}
+  if(g.hp<=0) arcEnd(g.score*6,`얼음에 3번 맞았어요! 점수 ${g.score}점`);
+  else if(g.t>=g.dur) arcEnd(g.score*6,`시간 끝! 점수 ${g.score}점`);
+}
+function catchDraw(){
+  const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;
+  const grd=x.createLinearGradient(0,0,0,AH);grd.addColorStop(0,'#1a2a4a');grd.addColorStop(1,'#3a4a7a');x.fillStyle=grd;x.fillRect(0,0,AW,AH);
+  for(let i=0;i<30;i++){x.fillStyle='rgba(255,255,255,.5)';x.fillRect(hash3(i,3,5)*AW|0,(hash3(i,4,5)*AH+g.t*20*(1+i%3))%AH|0,1,1)}
+  x.fillStyle='#e8eef8';x.fillRect(0,AH-14,AW,14);x.fillStyle='#ffffff';x.fillRect(0,AH-14,AW,2);
+  for(const it of g.items){const im=it.type==='gold'?GOLD_SNACK:it.type==='snow'?SNOWBALL:SNACK_IMG;x.drawImage(im,Math.round(it.x-8),Math.round(it.y-8),16,16)}
+  const s=playerSprite('up',Math.floor(g.t*8)%2?1:0);if(!(g.hurt>0&&Math.floor(g.t*12)%2))x.drawImage(s,Math.round(g.x-s.width/2),AH-12-s.height);
+  x.font='bold 11px sans-serif';x.textAlign='center';for(const p of g.pops){x.fillStyle=p.s==='앗!'?'#ff6b81':'#ffd84d';x.fillText(p.s,p.x,p.y)}
+  x.textAlign='left';x.fillStyle='#ffffff';x.fillText(`점수 ${g.score}`,6,14);x.textAlign='right';x.fillText(`${Math.max(0,Math.ceil(g.dur-g.t))}초`,AW-6,14);
+  x.fillStyle='#ff6b81';for(let i=0;i<3;i++){if(i<g.hp){x.fillRect(AW/2-16+i*12,6,4,3);x.fillRect(AW/2-12+i*12,6,4,3);x.fillRect(AW/2-16+i*12,9,8,3);x.fillRect(AW/2-14+i*12,12,4,2)}}
+}
+
+/* ----- 2. 포로 슬롯 ----- */
+const SLOT_SYM=[{id:'carrot',w:6,m:4},{id:'potato',w:5,m:6},{id:'tomato',w:4,m:10},{id:'pumpkin',w:3,m:20},{id:'berry',w:2,m:40},{id:'ginseng',w:1,m:100}];
+const SLOT_BETS=[50,100,300];
+function slotPick(){let r=Math.random()*SLOT_SYM.reduce((s,a)=>s+a.w,0);for(const a of SLOT_SYM){if((r-=a.w)<0)return a}return SLOT_SYM[0]}
+function slotIntro(){
+  arc.g=arc.g&&arc.g.reels?arc.g:{reels:[SLOT_SYM[0],SLOT_SYM[1],SLOT_SYM[2]],spin:[0,0,0],bet:SLOT_BETS[0]};slotDraw();
+  arcSet(ARC_RULES.slot,[...SLOT_BETS.map(b=>arcBtn(`${won(b)}골드 걸기`,()=>slotSpin(b),'btn on')),arcBtn('나가기',closeArcade)]);
+}
+function slotSpin(bet){
+  if(arc.phase==='spin') return;
+  if(state.gold<bet){toast(`골드가 부족해요 (${won(bet)}골드 필요)`);return}
+  state.gold-=bet;save();renderHeader();arc.phase='spin';
+  const g=arc.g,res=[slotPick(),slotPick(),slotPick()],t0=performance.now(),stops=[900,1400,1900];g.bet=bet;
+  arcSet(`${won(bet)}골드를 걸었어요... 두근두근`,[]);
+  const loop=ts=>{if(arc.id!=='slot')return;const e=ts-t0;
+    for(let i=0;i<3;i++){if(e<stops[i]){g.spin[i]=1;g.reels[i]=SLOT_SYM[Math.floor(e/70+i*2)%SLOT_SYM.length]}else{g.spin[i]=0;g.reels[i]=res[i]}}
+    slotDraw();if(e<stops[2]+50){arc.raf=requestAnimationFrame(loop);return}
+    const [a,b,c]=res;let win=0,line;
+    if(a.id===b.id&&b.id===c.id){win=bet*a.m;line=`${CBY[a.id].name} 3개! 대박! ×${a.m}`}
+    else if(a.id===b.id||b.id===c.id||a.id===c.id){win=Math.round(bet*1.2);line='같은 그림 2개! ×1.2'}
+    else line='꽝! 다시 도전해 볼까요?';
+    if(win>0){state.gold+=win;renderHeader()}save();arc.phase='intro';g.win=win;slotDraw();
+    arcSet(`${line}${win>0?`  +${won(win)}골드`:''}`,[...SLOT_BETS.map(b2=>arcBtn(`${won(b2)}골드 걸기`,()=>slotSpin(b2),'btn on')),arcBtn('나가기',closeArcade)]);
+  };
+  arc.raf=requestAnimationFrame(loop);
+}
+function slotDraw(){
+  const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;
+  x.fillStyle='#1a1430';x.fillRect(0,0,AW,AH);
+  x.fillStyle='#c9a24a';x.fillRect(10,30,AW-20,150);x.fillStyle='#e0bf5a';x.fillRect(10,30,AW-20,2);x.fillStyle='#5a1a40';x.fillRect(14,34,AW-28,142);
+  x.fillStyle='#ffd84d';x.font='bold 15px sans-serif';x.textAlign='center';x.fillText('★ 포로 슬롯 ★',AW/2,58);
+  for(let i=0;i<3;i++){const rx=22+i*48,ry=72;x.fillStyle='#fbf7ee';x.fillRect(rx,ry,40,56);x.fillStyle='#d9d0bd';x.fillRect(rx,ry+50,40,6);
+    const im=CROP_ART[g.reels[i].id],sc=2,w=im.width*sc,h=im.height*sc;x.globalAlpha=g.spin[i]?.6:1;x.drawImage(im,rx+20-w/2,ry+(g.spin[i]?(performance.now()/8%20)-10:0)+28-h/2,w,h);x.globalAlpha=1;
+    if(g.spin[i]){x.fillStyle='rgba(255,255,255,.35)';x.fillRect(rx,ry,40,6);x.fillRect(rx,ry+44,40,6)}}
+  x.fillStyle='#c9a24a';x.fillRect(22,140,136,1);
+  x.fillStyle='#ffffff';x.font='11px sans-serif';x.fillText(g.win>0&&arc.phase!=='spin'?`+${won(g.win)}골드!`:`보유 ${won(state.gold)}골드`,AW/2,160);
+  x.fillStyle='#8a8aa8';x.fillRect(AW-10,60,4,50);x.fillStyle='#e8394f';x.fillRect(AW-12,arc.phase==='spin'?100:54,8,8);
+}
+
+/* ----- 3. 짝 맞추기 ----- */
+function memStart(){
+  const ids=CROPS.slice(0,7).map(c=>c.id).concat(['snack']),deck=[...ids,...ids];
+  for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+  arc.phase='play';arc.g={cards:deck.map(id=>({id,open:false,done:false})),sel:[],dur:40,t0:performance.now(),lock:0,found:0};
+  arcSet('카드를 눌러 뒤집어요. 같은 그림 두 장을 찾아요!',[arcBtn('그만하기',()=>arcEnd(0,'중간에 그만뒀어요.'))]);
+  const loop=ts=>{if(arc.phase!=='play'||arc.id!=='memory')return;const g=arc.g,left=g.dur-(ts-g.t0)/1000;
+    if(left<=0){memDraw(0);arcEnd(0,`시간 끝! ${g.found}/8쌍 찾았어요.`);return}
+    memDraw(left);arc.raf=requestAnimationFrame(loop)};
+  arc.raf=requestAnimationFrame(loop);
+}
+const MEM_X=10,MEM_Y=26,MEM_W=38,MEM_H=46,MEM_GAP=2;
+function memTap(px,py){
+  const g=arc.g;if(arc.phase!=='play'||arc.id!=='memory'||g.lock) return;
+  const cx=Math.floor((px-MEM_X)/(MEM_W+MEM_GAP)),cy=Math.floor((py-MEM_Y)/(MEM_H+MEM_GAP));if(cx<0||cx>3||cy<0||cy>3) return;
+  const c=g.cards[cy*4+cx];if(c.open||c.done) return;c.open=true;g.sel.push(c);
+  if(g.sel.length===2){const [a,b]=g.sel;
+    if(a.id===b.id){a.done=b.done=true;g.sel=[];g.found++;
+      if(g.found===8){const left=Math.max(0,Math.ceil(g.dur-(performance.now()-g.t0)/1000));memDraw(left);arcEnd(100+left*10,`전부 찾았어요! 남은 시간 ${left}초`)}}
+    else{g.lock=1;setTimeout(()=>{a.open=b.open=false;g.sel=[];g.lock=0},650)}}
+}
+function memDraw(left){
+  const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;
+  x.fillStyle='#1a1430';x.fillRect(0,0,AW,AH);
+  x.fillStyle='#ffffff';x.font='bold 11px sans-serif';x.textAlign='left';x.fillText(`찾은 짝 ${g.found}/8`,8,16);x.textAlign='right';x.fillStyle=left<10?'#ff6b81':'#ffffff';x.fillText(`${Math.ceil(left)}초`,AW-8,16);
+  g.cards.forEach((c,i)=>{const rx=MEM_X+(i%4)*(MEM_W+MEM_GAP),ry=MEM_Y+Math.floor(i/4)*(MEM_H+MEM_GAP);
+    if(c.open||c.done){x.fillStyle=c.done?'#d8f5ea':'#fbf7ee';x.fillRect(rx,ry,MEM_W,MEM_H);x.fillStyle='#c9a24a';x.fillRect(rx,ry,MEM_W,1);
+      const im=c.id==='snack'?SNACK_IMG:CROP_ART[c.id],sc=2;x.drawImage(im,rx+MEM_W/2-im.width*sc/2,ry+MEM_H/2-im.height*sc/2,im.width*sc,im.height*sc)}
+    else{x.fillStyle='#5a1a40';x.fillRect(rx,ry,MEM_W,MEM_H);x.fillStyle='#7a2252';x.fillRect(rx+3,ry+3,MEM_W-6,MEM_H-6);x.fillStyle='#c9a24a';x.fillRect(rx+MEM_W/2-3,ry+MEM_H/2-3,6,6);x.fillRect(rx,ry,MEM_W,1)}});
+}
+
 const SPAWN={
   village:{x:1*TILE+16,y:7*TILE+20,fx:1,fy:0,msg:'포로 마을에 왔어요!'},
   farm:{x:18*TILE+8,y:9*TILE+20,fx:-1,fy:0,msg:'내 농장으로 돌아왔어요'},
@@ -1547,6 +1789,8 @@ const SPAWN={
   smithIn:{x:5*TILE+12,y:7*TILE+18,fx:0,fy:-1,msg:''},
   fromSmith:{x:14*TILE+12,y:5*TILE+20,fx:0,fy:1,msg:''},
   houseIn:{x:5*TILE+12,y:7*TILE+18,fx:0,fy:-1,msg:''},
+  arcadeIn:{x:5*TILE+12,y:7*TILE+18,fx:0,fy:-1,msg:'게임장에 왔어요! 게임기 앞에서 [행동]을 눌러 보세요'},
+  fromArcade:{x:6*TILE+12,y:13*TILE+20,fx:0,fy:1,msg:''},
   fromHouse:{x:3*TILE+12,y:5*TILE+20,fx:0,fy:1,msg:''}
 };
 let traveling=false;
@@ -1558,6 +1802,7 @@ function goScene(id,spawnKey=id){
     if(id==='shopIn'&&!SCENES.shopIn) SCENES.shopIn=buildShopInterior();
     if(id==='smithIn'&&!SCENES.smithIn) SCENES.smithIn=buildSmithInterior();
     if(id==='houseIn'&&!SCENES.houseIn) SCENES.houseIn=buildHouseInterior();
+    if(id==='arcadeIn'&&!SCENES.arcadeIn) SCENES.arcadeIn=buildArcadeInterior();
     cur=SCENES[id];const sp=SPAWN[spawnKey];Object.assign(player,{x:sp.x,y:sp.y,fx:sp.fx,fy:sp.fy});
     if(id==='village'){mpJoin();if(!rtReady())setTimeout(()=>toast(online.user?'아직 다른 사람과 만나는 기능이 꺼져 있어요':'로그인하면 마을에서 다른 사람을 만날 수 있어요'),1200)}else mpLeave();
     if(sp.msg) toast(sp.msg);
@@ -1605,6 +1850,8 @@ function update(dt){
     else if(cur.id==='shopIn'&&ft==='D') goScene('village','fromShop');
     else if(cur.id==='village'&&ft==='b') goScene('smithIn');
     else if(cur.id==='smithIn'&&ft==='D') goScene('village','fromSmith');
+    else if(cur.id==='village'&&ft==='c') goScene('arcadeIn');
+    else if(cur.id==='arcadeIn'&&ft==='D') goScene('village','fromArcade');
     else if(cur.id==='farm'&&ft==='D') goScene('houseIn');
     else if(cur.id==='houseIn'&&ft==='D') goScene('farm','fromHouse');
   }
@@ -1628,6 +1875,10 @@ function getTarget(){
     if(ch==='B') return {type:'bed',tx,ty};
     return null;
   }
+  if(cur.id==='arcadeIn'){
+    if(ARC_GAMES[ch]) return {type:'arc',id:ARC_GAMES[ch].id,tx,ty};
+    return null;
+  }
   if(cur.id==='smithIn'){
     if(ch==='N'||ch==='A'||ch==='C') return {type:'npc2',tx,ty};
     return null;
@@ -1642,7 +1893,7 @@ function getTarget(){
     if(ch==='Q') return {type:'npc3',tx,ty};
     if(ch==='U') return {type:'npc4',tx,ty};
     if(ch==='V') return {type:'rank',tx,ty};
-    if(DOOR_BLD[ch]&&ch!=='a'&&ch!=='b') return {type:'bld',id:DOOR_BLD[ch],tx,ty};
+    if(DOOR_BLD[ch]&&ch!=='a'&&ch!=='b'&&ch!=='c') return {type:'bld',id:DOOR_BLD[ch],tx,ty};
     return null;
   }
   if(ch==='W') return {type:'well',tx,ty};
@@ -1664,6 +1915,7 @@ function promptText(tg){
   if(tg.type==='chest') return '창고 열기';
   if(tg.type==='knit'){const k=knitToday();return k.earned>=knitMax()?'오늘 뜨개질은 다 했어요':`뜨개질하기 (오늘 ${won(k.earned)}/${won(knitMax())})`}
   if(tg.type==='hearth') return '벽난로 쬐기';
+  if(tg.type==='arc'){const g=ARC_BY[tg.id];return g.id==='slot'?`${g.name} 돌리기`:`${g.name} 플레이 (오늘 ${arcLeft(g.id)}판 남음)`}
   if(tg.type==='bed') return '침대 보기';
   if(tg.type==='board') return '시세판 보기';
   if(tg.type==='well') return state.can.water>=canCap(state.can.level)?`물이 가득해요 (${state.can.water}/${canCap(state.can.level)})`:`물 뜨기 (물뿌리개 ${state.can.water}/${canCap(state.can.level)})`;
@@ -1694,6 +1946,7 @@ function doAction(){
   else if(tg.type==='wardrobe'){openWin('옷장',[['ward','옷장']],'ward','ward');if(paidUI)paidUI.rebuild()}
   else if(tg.type==='chest'){storeSel=null;openWin('창고',[['store','창고']],'store','store')}
   else if(tg.type==='knit') openKnit();
+  else if(tg.type==='arc') openArcade(tg.id);
   else if(tg.type==='hearth') toast('타닥타닥... 따뜻하다~');
   else if(tg.type==='bed') toast('포근한 침대예요. (잠자기 기능은 나중에)');
   else if(tg.type==='board') openWin('시세판',[['market','오늘의 시세']],'market','board');
@@ -1768,7 +2021,7 @@ function draw(){
   let kind='none';
   if(curTarget){
     if(curTarget.type==='plot'){const p=state.plots[curTarget.i];kind=!p?'plant':p.at===null?'water':(now()-p.at)>=growOf(p)*1000?'harvest':'grow'}
-    else kind=curTarget.type==='bld'?'door':curTarget.type==='npc'||curTarget.type==='npc2'||curTarget.type==='npc3'||curTarget.type==='npc4'||curTarget.type==='peer'?'talk':curTarget.type==='rank'?'buy':curTarget.type==='wardrobe'||curTarget.type==='chest'?'door':curTarget.type==='knit'?'harvest':curTarget.type==='hearth'||curTarget.type==='bed'?'sign':curTarget.type==='board'?'grow':curTarget.type;
+    else kind=curTarget.type==='bld'?'door':curTarget.type==='npc'||curTarget.type==='npc2'||curTarget.type==='npc3'||curTarget.type==='npc4'||curTarget.type==='peer'?'talk':curTarget.type==='rank'||curTarget.type==='arc'?'buy':curTarget.type==='wardrobe'||curTarget.type==='chest'?'door':curTarget.type==='knit'?'harvest':curTarget.type==='hearth'||curTarget.type==='bed'?'sign':curTarget.type==='board'?'grow':curTarget.type;
   }
   setActIcon(kind);
   const tip=$('prompt'),txt=promptText(curTarget);
@@ -1807,6 +2060,7 @@ window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(dlgOpenRef()){if(k==='escape')closeDlg();else{const o=$('dlg')._opts,n=parseInt(k,10);if(o&&o[n-1])o[n-1][1]()}return}
   if(pickerOpen){if(k==='escape')closePicker();else{const n=parseInt(k,10);const c=CROPS[n-1];if(c&&state.seeds[c.id]>0)pickSeed(c.id)}return}
+  if(!$('arc').hidden){if(k==='escape')closeArcade();if(k==='arrowleft'||k==='a')arc.keyL=true;if(k==='arrowright'||k==='d')arc.keyR=true;e.preventDefault();return}
   if(k==='escape'){if(!$('knit').hidden){closeKnit();return}if(shopOpen)closeShop();else if(menuOpen)closeMenu();return}
   if(menuOpen||pickerOpen||dlgOpenRef()||!state.created) return;
   if(['arrowleft','arrowright','arrowup','arrowdown',' ','enter'].includes(k)) e.preventDefault();
@@ -2303,7 +2557,7 @@ function talkSunday(text){
     ['농사는 어떻게 해?',()=>talkSunday('① 마을 상점의 티룰공에게 씨앗을 사요. ② 집 앞 밭에서 [심기]로 씨앗을 골라 심어요. ③ 집 옆 우물에서 물을 떠서 밭에 물을 주면 그때부터 자라요! ④ 다 자라면 수확해서 다시 티룰공에게 팔면 끝! 밭은 반짝이는 금색 칸에서 늘릴 수 있어요.')],
     ['시세는 언제 바뀌어?',()=>talkSunday('작물 값은 한국시간 00시부터 4시간마다 바뀌어요. 비싼 작물일수록 값이 크게 오르내리니까, 싸게 사서 비쌀 때 파는 게 요령이에요! 오늘 시세는 상점 벽의 시세판에서 확인하세요.')],
     ['장비는 뭐가 있어?',()=>talkSunday('대장간 마이새에게 부츠, 장갑, 목도리, 귀마개를 살 수 있어요. 부츠는 발이 빨라지고, 장갑은 작물을 더 비싸게 팔게 해 주고, 목도리는 씨앗을 싸게 사게 해 줘요. 강화석으로 강화하면 효과가 더 커지는데, 성공은 운이에요! 장비는 집 옷장에서 입고 벗어요.')],
-    ['마을 안내해 줘',()=>talkSunday('위쪽 초록 지붕이 티룰공의 상점, 회색 지붕이 마이새의 대장간이에요. 광장 트리 옆 메이드 드월에게 매일 출석하면 선물을 줘요! 트리 왼쪽 순위판에서 이번 주 골드 순위를 볼 수 있어요. 아래 게임장과 가구점은 곧 열려요. 집 테이블에서 뜨개질을 하면 용돈도 벌 수 있어요!')],
+    ['마을 안내해 줘',()=>talkSunday('위쪽 초록 지붕이 티룰공의 상점, 회색 지붕이 마이새의 대장간이에요. 광장 트리 옆 메이드 드월에게 매일 출석하면 선물을 줘요! 트리 왼쪽 순위판에서 이번 주 골드 순위를 볼 수 있어요. 아래 보라 지붕 게임장에서는 미니게임으로 골드를 벌 수 있어요! 가구점은 곧 열려요. 집 테이블에서 뜨개질을 하면 용돈도 벌 수 있어요!')],
     ['고마워!',()=>{closeDlg();toast('일요일: 즐거운 농사 되세요!')}]
   ]);
 }
@@ -2698,6 +2952,13 @@ $('knitClose').addEventListener('click',closeKnit);
 $('duelBtn').addEventListener('pointerdown',e=>{e.preventDefault();duelTap()});
 $('duelClose').addEventListener('click',quitDuel);
 $('duelQuit').addEventListener('click',quitDuel);
+$('arcClose').addEventListener('click',()=>{if(arc.phase==='spin')return;closeArcade()});
+window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')arc.keyL=false;if(k==='arrowright'||k==='d')arc.keyR=false});
+{const cvA=$('arcCv');let down=false;
+ const mv=e=>{if(arc.id==='catch'&&arc.phase==='play'&&arc.g){arc.g.x=Math.max(12,Math.min(AW-12,arcPos(e)[0]))}};
+ cvA.addEventListener('pointerdown',e=>{e.preventDefault();down=true;try{cvA.setPointerCapture(e.pointerId)}catch(_){}const [px,py]=arcPos(e);if(arc.id==='memory')memTap(px,py);mv(e)});
+ cvA.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')mv(e)});
+ cvA.addEventListener('pointerup',()=>{down=false});cvA.addEventListener('pointercancel',()=>{down=false});}
 $('knitBtn').addEventListener('pointerdown',e=>{e.preventDefault();knitTap()});
 $('menu').addEventListener('pointerdown',e=>{if(!e.target.closest('.slot'))hideTip()});
 $('menu').addEventListener('scroll',hideTip);
