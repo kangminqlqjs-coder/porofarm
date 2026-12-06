@@ -347,7 +347,7 @@ function load(){
     if(s.attend&&Number.isFinite(s.attend.day)) base.attend={day:s.attend.day,count:Math.max(0,s.attend.count|0),streak:Math.max(0,s.attend.streak|0)};
     if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
     if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
-    if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
+    if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory','shell'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
     base.loginBonus=!!s.loginBonus;
     if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
     if(Number.isFinite(s.gold)) base.gold=s.gold;
@@ -1568,13 +1568,13 @@ function talkTirul(text){
 }
 
 /* ===== 게임장 =====
-   w 벽, n 네온 벽, 1 간식 받기 기계, 2 슬롯머신, 3 짝 맞추기 기계, p 화분, L 소파, D 나가는 문 */
+   w 벽, n 네온 벽, 1 간식 받기 기계, 2 슬롯머신, 3 짝 맞추기 기계, Y 푸른달, J 야바위 탁자, p 화분, L 소파, D 나가는 문 */
 const ARCADE_MAP=[
   "wwwwwwwwwww",
   "wn1nn2nn3nw",
   "w.........w",
-  "w.........w",
-  "w.........w",
+  "w.Y.......w",
+  "w.J.......w",
   "wp.......pw",
   "wLL.....LLw",
   "w.........w",
@@ -1587,6 +1587,7 @@ const ARC_GAMES={
   '3':{id:'memory',name:'짝 맞추기',     fee:100,col:'#5ab0ff',scr:'#ff9db4'}
 };
 const ARC_BY=Object.fromEntries(Object.values(ARC_GAMES).map(g=>[g.id,g]));
+ARC_BY.shell={id:'shell',name:'푸른달의 야바위',fee:300,daily:3};
 function buildArcadeInterior(){
   const M=ARCADE_MAP,cols=M[0].length,rows=M.length,W=cols*TILE,H=rows*TILE;
   const c=mkCanvas(W,H),x=c.getContext('2d'),P=(col,a,b,w=1,h=1)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
@@ -1635,15 +1636,20 @@ function buildArcadeInterior(){
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],base=(ty+1)*TILE,X=tx*TILE;
     if(ch==='p') add(base,X,plant,X+3,base-27);
     if(ch==='L'&&M[ty][tx-1]!=='L') add(base,X,sofa,X-1,base-22);}
+  const tbl=(()=>{const cv=mkCanvas(TILE+10,26),q=cv.getContext('2d');R2(q,'#2f5a44',1,4,TILE+8,10);R2(q,'#3f7560',2,5,TILE+6,8);R2(q,'#c9a24a',1,4,TILE+8,1);R2(q,'#c9a24a',1,13,TILE+8,1);
+    R2(q,'#3a2418',4,14,3,11);R2(q,'#3a2418',TILE+3,14,3,11);for(const cx of [6,15,24]){R2(q,'#8a3a2a',cx-3,0,7,6);R2(q,'#b0503a',cx-3,0,2,6);R2(q,'#c9a24a',cx-3,3,7,1)}return addOutline(cv,.6)})();
+  add(5*TILE,2*TILE,tbl,2*TILE-5,5*TILE-26);
+  {const m=MOON_IMG();objs.push({base:4*TILE,x:2*TILE,draw:cx=>{const bob=Math.floor(performance.now()/380)%2;cx.drawImage(m,2*TILE+12-Math.floor(m.width/2),4*TILE-4-m.height-bob)}})}
   objs.sort((a,b)=>a.base-b.base||a.x-b.x);
-  return {id:'arcadeIn',indoor:true,map:M,cols,rows,W,H,ground:c,objects:objs,solid:new Set(['w','n','1','2','3','p','L'])};
+  return {id:'arcadeIn',indoor:true,map:M,cols,rows,W,H,ground:c,objects:objs,solid:new Set(['w','n','1','2','3','p','L','Y','J'])};
 }
 
 /* ----- 게임장 공통 ----- */
 const AW=180,AH=220;
 const arc={id:null,phase:'idle',raf:0,g:null};
 function arcToday(){const d=dayIdx(now()),a=state.arcade;if(a.day!==d){a.day=d;a.plays={}}return a}
-const arcLeft=id=>ARC_DAILY-((arcToday().plays[id])|0);
+const arcMax=id=>ARC_BY[id].daily||ARC_DAILY;
+const arcLeft=id=>arcMax(id)-((arcToday().plays[id])|0);
 function arcBtn(text,fn,cls='btn'){const b=el('button',{class:cls,type:'button',text});b.addEventListener('click',fn);return b}
 function openArcade(id){
   menuOpen=true;resetJoy();keys.clear();arc.id=id;$('arc').hidden=false;$('hud').style.visibility='hidden';$('arcTitle').textContent=ARC_BY[id].name;arcIntro();
@@ -1654,6 +1660,7 @@ function closeArcade(){
 function arcSet(info,btns){$('arcInfo').textContent=info;$('arcCtl').replaceChildren(...btns)}
 const ARC_RULES={
   catch:'떨어지는 포로 간식을 받아 먹어요! 화면을 누른 채 좌우로 움직이세요. 간식 1점, 황금 간식 3점, 뾰족한 얼음에 맞으면 하트가 줄어요. 30초 동안 받은 점수 × 6골드를 드려요.',
+  shell:'',
   slot:'골드를 걸고 레버를 당겨요! 같은 그림 2개면 건 돈의 1.2배, 3개면 당근 4배 · 감자 6배 · 토마토 10배 · 호박 20배 · 딸기 40배 · 인삼 100배!',
   memory:'뒤집힌 카드 16장에서 같은 작물 짝을 찾아요. 40초 안에 모두 찾으면 100골드 + 남은 시간 1초당 10골드를 드려요.'
 };
@@ -1661,8 +1668,9 @@ function arcIntro(){
   cancelAnimationFrame(arc.raf);arc.phase='intro';const id=arc.id,g=ARC_BY[id];
   arcDrawTitle();
   if(id==='slot'){slotIntro();return}
+  if(id==='shell'){arcStart('shell');return}
   const left=arcLeft(id);
-  arcSet(`${ARC_RULES[id]}\n오늘 남은 판: ${left}/${ARC_DAILY}`,[
+  arcSet(`${ARC_RULES[id]}\n오늘 남은 판: ${left}/${arcMax(id)}`,[
     left>0?arcBtn(`시작하기 (${won(g.fee)}골드)`,()=>arcStart(id),'btn on'):arcBtn('오늘은 다 했어요 (내일 00시 초기화)',()=>{},'btn'),
     arcBtn('나가기',closeArcade)]);
 }
@@ -1677,13 +1685,13 @@ function arcStart(id){
   if(arcLeft(id)<=0){toast('오늘은 이 게임을 다 했어요');return}
   if(state.gold<g.fee){toast(`골드가 부족해요 (${won(g.fee)}골드 필요)`);return}
   state.gold-=g.fee;const a=arcToday();a.plays[id]=(a.plays[id]|0)+1;save();renderHeader();
-  if(id==='catch') catchStart();else if(id==='memory') memStart();
+  if(id==='catch') catchStart();else if(id==='memory') memStart();else if(id==='shell') shellStart();
 }
-function arcEnd(reward,line){
+function arcEnd(reward,line,prize){
   arc.phase='end';cancelAnimationFrame(arc.raf);
-  if(reward>0){state.gold+=reward;renderHeader()}save();
+  if(reward>0){state.gold+=reward;renderHeader()}save();refresh();
   const left=arcLeft(arc.id),fee=ARC_BY[arc.id].fee;
-  arcSet(`${line}\n${reward>0?`보상 +${won(reward)}골드!`:'아쉽게도 보상이 없어요.'}  (오늘 남은 판: ${left}/${ARC_DAILY})`,[
+  arcSet(`${line}\n${prize?`상품: ${prize}! (가방에 넣었어요)`:reward>0?`보상 +${won(reward)}골드!`:'아쉽게도 보상이 없어요.'}  (오늘 남은 판: ${left}/${arcMax(arc.id)})`,[
     left>0?arcBtn(`한 판 더 (${won(fee)}골드)`,()=>arcStart(arc.id),'btn on'):arcBtn('오늘은 다 했어요',()=>{},'btn'),arcBtn('나가기',closeArcade)]);
 }
 function arcPos(e){const r=$('arcCv').getBoundingClientRect();return [(e.clientX-r.left)/r.width*AW,(e.clientY-r.top)/r.height*AH]}
@@ -1795,6 +1803,107 @@ function memDraw(left){
     else{x.fillStyle='#5a1a40';x.fillRect(rx,ry,MEM_W,MEM_H);x.fillStyle='#7a2252';x.fillRect(rx+3,ry+3,MEM_W-6,MEM_H-6);x.fillStyle='#c9a24a';x.fillRect(rx+MEM_W/2-3,ry+MEM_H/2-3,6,6);x.fillRect(rx,ry,MEM_W,1)}});
 }
 
+/* ----- 푸른달: 하얀 7번 축구 유니폼, 말은 항상 SIUUU (오리지널 캐릭터) ----- */
+function makeMoon(){
+  return strSprite([
+    "....HHHHHHHH....",
+    "...HHHHHHHHHH...",
+    "..HHHHHHHHHHHH..",
+    "..HSSSSSSSSSSH..",
+    "..SSeeSSSSeeSS..",
+    "..SSewSSSSewSS..",
+    "..SScSSSSSScSS..",
+    "...SSSSmmSSSS...",
+    "...KWWWWWWWWK...",
+    "..SWWWWGGGWWWS..",
+    "..SWWWWWWGWWWS..",
+    "..SWWWWWWGWWWS..",
+    "...WWWWWGWWWW...",
+    "...WWWWWGWWWW...",
+    "....NN....NN....",
+    "....SS....SS....",
+    "....OO....OO....",
+    "....kk....kk...."
+  ],{H:'#2a1e18',S:'#e8b48a',e:'#2b2b3a',w:'#ffffff',c:'#ff9db4',m:'#b0504a',W:'#f8f8fb',K:'#c9a24a',G:'#1e2a44',N:'#eef0f5',O:'#f8f8fb',k:'#1a1a20'});
+}
+let _moonImg=null;const MOON_IMG=()=>_moonImg||(_moonImg=makeMoon());
+const SIU='SIUUUUUUUUUUU';
+const SHELL_FEE=300,SHELL_DAILY=3;
+// 야바위 상품 (w: 나올 확률 비중)
+const SHELL_PRIZES=[
+  {w:24,kind:'seeds',id:'potato',n:10},
+  {w:22,kind:'seeds',id:'tomato',n:5},
+  {w:16,kind:'seeds',id:'pumpkin',n:3},
+  {w:12,kind:'crops',id:'tomato',n:4},
+  {w:10,kind:'seeds',id:'berry',n:1},
+  {w:8, kind:'crops',id:'pumpkin',n:2},
+  {w:6, kind:'seeds',id:'watermelon',n:1},
+  {w:2, kind:'crops',id:'ginseng',n:1}
+];
+const prizeName=p=>`${CBY[p.id].name}${p.kind==='seeds'?' 씨앗':''} ${p.n}개`;
+function talkMoon(text){
+  const left=arcLeft('shell');
+  openDlg('푸른달',MOON_IMG(),text||`${SIU} (컵 세 개를 휙휙 돌리며 신나게 웃는다)`,[
+    [`야바위 할래 (${won(SHELL_FEE)}골드, 오늘 ${left}판 남음)`,()=>{
+      if(left<=0){talkMoon(`${SIU} (아쉽다는 듯 고개를 젓더니, 손가락으로 내일을 가리킨다)`);return}
+      if(state.gold<SHELL_FEE){talkMoon(`${SIU} (빈 주머니를 뒤집어 보이며 ${won(SHELL_FEE)}골드가 필요하다는 손짓을 한다)`);return}
+      closeDlg();openArcade('shell');}],
+    ['야바위가 뭐야?',()=>talkMoon(`${SIU} (컵 세 개 중 하나에 공을 넣고 섞는 시늉을 한다. ${won(SHELL_FEE)}골드를 내고 공이 든 컵을 맞히면 씨앗이나 작물을 준다는 듯 상자를 흔든다. 손가락 세 개를 펴 보이며 하루 ${SHELL_DAILY}판이라고 알려 준다)`)],
+    ['그냥 구경할게',()=>{closeDlg();toast(`푸른달: ${SIU}! (등번호 7을 가리키며 세리머니)`)}]
+  ]);
+}
+/* ----- 야바위 ----- */
+const SHELL_SLOTS=[42,90,138],SHELL_Y=150;
+function shellStart(){
+  const g=arc.g={pos:[0,1,2],ball:1,phase:'show',t0:performance.now(),swaps:[],cur:null,pick:-1,lift:{}};
+  const n=9;for(let i=0;i<n;i++){let a=Math.floor(Math.random()*3),b=(a+1+Math.floor(Math.random()*2))%3;g.swaps.push([a,b])}
+  arc.phase='play';arcSet(`${SIU} (공을 가운데 컵에 넣는다. 잘 봐!)`,[]);
+  const SHOW=1100,DUR=300;
+  const loop=ts=>{if(arc.id!=='shell'||arc.phase!=='play')return;const e=ts-g.t0;
+    if(g.phase==='show'){g.lift={1:Math.max(0,1-e/SHOW*1.4)};if(e>SHOW){g.phase='mix';g.t0=ts;g.lift={}}}
+    else if(g.phase==='mix'){const k=Math.floor(e/DUR);
+      if(k>=g.swaps.length){if(g.cur){const [pa,pb]=g.swaps[g.cur.k];shellSwap(g,pa,pb)}g.phase='pick';g.cur=null;arcSet(`${SIU} (컵 세 개를 가리키며 골라 보라는 손짓을 한다) — 공이 든 컵을 눌러요!`,[])}
+      else{const [sa,sb]=g.swaps[k];if(!g.cur||g.cur.k!==k){if(g.cur){const [pa,pb]=g.swaps[g.cur.k];shellSwap(g,pa,pb)}g.cur={k,sa,sb}}g.cur.f=(e%DUR)/DUR}}
+    shellDraw();arc.raf=requestAnimationFrame(loop)};
+  arc.raf=requestAnimationFrame(loop);
+}
+function shellSwap(g,sa,sb){for(let c=0;c<3;c++){if(g.pos[c]===sa)g.pos[c]=sb;else if(g.pos[c]===sb)g.pos[c]=sa}}
+function shellCupX(g,c){
+  const s=g.pos[c];let x=SHELL_SLOTS[s],y=SHELL_Y;
+  if(g.cur&&(s===g.cur.sa||s===g.cur.sb)){const to=s===g.cur.sa?g.cur.sb:g.cur.sa,f=g.cur.f,ease=f*f*(3-2*f);x=SHELL_SLOTS[s]+(SHELL_SLOTS[to]-SHELL_SLOTS[s])*ease;y+=Math.sin(f*Math.PI)*14*(s===g.cur.sa?-1:1)}
+  return [x,y];
+}
+function shellTap(px,py){
+  const g=arc.g;if(arc.id!=='shell'||!g||g.phase!=='pick') return;
+  let best=-1;for(let c=0;c<3;c++){const [x,y]=shellCupX(g,c);if(Math.abs(px-x)<22&&py>y-40&&py<y+14)best=c}
+  if(best<0) return;
+  g.phase='reveal';g.pick=best;g.t0=performance.now();const win=best===g.ball;
+  const loop=ts=>{if(arc.id!=='shell')return;const e=ts-g.t0;g.lift={[best]:Math.min(1,e/350)};if(!win&&e>700)g.lift[g.ball]=Math.min(1,(e-700)/350);shellDraw();
+    if(e<(win?600:1200)){arc.raf=requestAnimationFrame(loop);return}
+    if(win){let r=Math.random()*SHELL_PRIZES.reduce((s,p)=>s+p.w,0),pz=SHELL_PRIZES[0];for(const p of SHELL_PRIZES){if((r-=p.w)<0){pz=p;break}}
+      state[pz.kind][pz.id]=(state[pz.kind][pz.id]|0)+pz.n;
+      arcEnd(0,`${SIU} (두 팔을 벌리고 점프하며 기뻐한다!) 정답이에요!`,prizeName(pz));}
+    else arcEnd(0,`${SIU} (공이 든 컵을 들어 보이며 장난스럽게 웃는다) 아쉽게 틀렸어요!`);
+  };
+  arc.raf=requestAnimationFrame(loop);
+}
+function shellDraw(){
+  const g=arc.g,x=$('arcCv').getContext('2d');x.imageSmoothingEnabled=false;
+  x.fillStyle='#1a1430';x.fillRect(0,0,AW,AH);
+  const m=MOON_IMG();x.drawImage(m,AW/2-m.width,8,m.width*2,m.height*2);
+  x.fillStyle='#2f5a44';x.fillRect(8,118,AW-16,62);x.fillStyle='#3f7560';x.fillRect(10,120,AW-20,58);x.fillStyle='#c9a24a';x.fillRect(8,118,AW-16,2);x.fillRect(8,178,AW-16,2);
+  // 공
+  const [bx,by]=shellCupX(g,g.ball);
+  x.fillStyle='#e8394f';x.fillRect(bx-4,by-8,8,8);x.fillStyle='#ff8a9a';x.fillRect(bx-3,by-7,3,2);
+  for(let c=0;c<3;c++){const [cx,cy]=shellCupX(g,c),lift=(g.lift[c]||0)*26,top=cy-30-lift;
+    x.fillStyle='rgba(0,0,0,.25)';x.fillRect(cx-15,cy+1,30,3);
+    x.fillStyle='#8a3a2a';x.fillRect(cx-14,top+6,28,24);x.fillStyle='#b0503a';x.fillRect(cx-12,top+6,8,24);x.fillStyle='#6e2a1e';x.fillRect(cx-14,top+27,28,3);
+    x.fillStyle='#8a3a2a';x.fillRect(cx-10,top,20,7);x.fillStyle='#c9a24a';x.fillRect(cx-14,top+14,28,2);
+    if(g.phase==='pick'){x.fillStyle='#ffd84d';x.font='bold 10px sans-serif';x.textAlign='center';x.fillText(['①','②','③'][g.pos[c]],cx,cy+14)}}
+  x.fillStyle='#ffffff';x.font='bold 11px sans-serif';x.textAlign='center';
+  x.fillText(g.phase==='show'?'공이 어디 있는지 잘 봐요!':g.phase==='mix'?'섞는 중...':g.phase==='pick'?'공이 든 컵을 눌러요!':'',AW/2,AH-10);
+}
+
 const SPAWN={
   village:{x:1*TILE+16,y:7*TILE+20,fx:1,fy:0,msg:'포로 마을에 왔어요!'},
   farm:{x:18*TILE+8,y:9*TILE+20,fx:-1,fy:0,msg:'내 농장으로 돌아왔어요'},
@@ -1891,6 +2000,7 @@ function getTarget(){
   }
   if(cur.id==='arcadeIn'){
     if(ARC_GAMES[ch]) return {type:'arc',id:ARC_GAMES[ch].id,tx,ty};
+    if(ch==='Y'||ch==='J') return {type:'npc5',tx,ty};
     return null;
   }
   if(cur.id==='smithIn'){
@@ -1921,6 +2031,7 @@ function promptText(tg){
   if(tg.type==='bld') return `${BUILDINGS[tg.id].name} 들어가기`;
   if(tg.type==='npc') return '티룰공과 대화하기';
   if(tg.type==='npc2') return '마이새와 대화하기';
+  if(tg.type==='npc5') return `푸른달과 대화하기 (야바위 ${arcLeft('shell')}판 남음)`;
   if(tg.type==='peer') return `${(mp.others[tg.uid]||{}).name||'누군가'}에게 말 걸기`;
   if(tg.type==='npc4') return '일요일과 대화하기 (안내)';
   if(tg.type==='rank') return '골드 순위 보기';
@@ -1953,6 +2064,7 @@ function doAction(){
   else if(tg.type==='bld'){if(tg.id==='shop')goScene('shopIn');else openBuilding(tg.id)}
   else if(tg.type==='npc') talkTirul();
   else if(tg.type==='npc2') talkMaise();
+  else if(tg.type==='npc5') talkMoon();
   else if(tg.type==='npc3') talkDwol();
   else if(tg.type==='npc4') talkSunday();
   else if(tg.type==='peer') openPeerMenu(tg.uid);
@@ -2035,7 +2147,7 @@ function draw(){
   let kind='none';
   if(curTarget){
     if(curTarget.type==='plot'){const p=state.plots[curTarget.i];kind=!p?'plant':p.at===null?'water':(now()-p.at)>=growOf(p)*1000?'harvest':'grow'}
-    else kind=curTarget.type==='bld'?'door':curTarget.type==='npc'||curTarget.type==='npc2'||curTarget.type==='npc3'||curTarget.type==='npc4'||curTarget.type==='peer'?'talk':curTarget.type==='rank'||curTarget.type==='arc'?'buy':curTarget.type==='wardrobe'||curTarget.type==='chest'?'door':curTarget.type==='knit'?'harvest':curTarget.type==='hearth'||curTarget.type==='bed'?'sign':curTarget.type==='board'?'grow':curTarget.type;
+    else kind=curTarget.type==='bld'?'door':curTarget.type==='npc'||curTarget.type==='npc2'||curTarget.type==='npc3'||curTarget.type==='npc4'||curTarget.type==='npc5'||curTarget.type==='peer'?'talk':curTarget.type==='rank'||curTarget.type==='arc'?'buy':curTarget.type==='wardrobe'||curTarget.type==='chest'?'door':curTarget.type==='knit'?'harvest':curTarget.type==='hearth'||curTarget.type==='bed'?'sign':curTarget.type==='board'?'grow':curTarget.type;
   }
   setActIcon(kind);
   const tip=$('prompt'),txt=promptText(curTarget);
@@ -3000,11 +3112,11 @@ $('knitClose').addEventListener('click',closeKnit);
 $('duelBtn').addEventListener('pointerdown',e=>{e.preventDefault();duelTap()});
 $('duelClose').addEventListener('click',quitDuel);
 $('duelQuit').addEventListener('click',quitDuel);
-$('arcClose').addEventListener('click',()=>{if(arc.phase==='spin')return;closeArcade()});
+$('arcClose').addEventListener('click',()=>{if(arc.phase==='spin'||(arc.id==='shell'&&arc.phase==='play')){toast('게임이 끝나면 나갈 수 있어요');return}closeArcade()});
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')arc.keyL=false;if(k==='arrowright'||k==='d')arc.keyR=false});
 {const cvA=$('arcCv');let down=false;
  const mv=e=>{if(arc.id==='catch'&&arc.phase==='play'&&arc.g){arc.g.x=Math.max(12,Math.min(AW-12,arcPos(e)[0]))}};
- cvA.addEventListener('pointerdown',e=>{e.preventDefault();down=true;try{cvA.setPointerCapture(e.pointerId)}catch(_){}const [px,py]=arcPos(e);if(arc.id==='memory')memTap(px,py);mv(e)});
+ cvA.addEventListener('pointerdown',e=>{e.preventDefault();down=true;try{cvA.setPointerCapture(e.pointerId)}catch(_){}const [px,py]=arcPos(e);if(arc.id==='memory')memTap(px,py);if(arc.id==='shell')shellTap(px,py);mv(e)});
  cvA.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')mv(e)});
  cvA.addEventListener('pointerup',()=>{down=false});cvA.addEventListener('pointercancel',()=>{down=false});}
 $('knitBtn').addEventListener('pointerdown',e=>{e.preventDefault();knitTap()});
