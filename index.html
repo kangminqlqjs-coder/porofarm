@@ -2609,7 +2609,7 @@ async function googleLogin(){
 // 로그인 직후: 첫 로그인 선물 + 저장 안내, 서버에서 캐릭터를 불러왔으면 시작 화면 닫기
 let loginNoticePending=false;
 function afterLogin(){
-  if(!state.loginBonus){state.loginBonus=true;state.gold+=100;save();refresh();loginNoticePending=true}
+  if(!state.loginBonus&&online.cloudChecked){state.loginBonus=true;state.gold+=100;save();refresh();loginNoticePending=true}
   const intro=$('intro');
   if(!intro.hidden){
     if(state.created){intro.hidden=true;refresh();redrawCritters();toast(`다시 오셨네요, ${state.name.trim()||'농부'}님! 저장된 기록을 불러왔어요`)}
@@ -2626,10 +2626,14 @@ async function googleLogout(){if(online.api){await online.api.U.signOut(online.a
 // 서버 저장: 로그인하면 서버에 있는 저장이 더 최근이면 그걸 불러옴
 async function pullCloudSave(){
   const {db,F}=online.api,u=online.user;
+  online.cloudChecked=false;
   try{
     const snap=await F.getDoc(F.doc(db,'saves',u.uid));
+    online.cloudChecked=true;   // 서버 확인이 끝났을 때만 로그인 선물을 줄 수 있음
     if(snap.exists()){
       const cloud=snap.data();
+      let cloudBonus=false;try{cloudBonus=!!JSON.parse(cloud.json||'{}').loginBonus}catch(_){}
+      if(cloudBonus) state.loginBonus=true;   // 이 계정이 서버에서 이미 받았으면 이 기기 기록에도 '받음' 표시
       if(cloud&&cloud.json&&(!state.created||(cloud.savedAt||0)>(state.savedAt||0))){   // 이 기기에서 아직 캐릭터를 안 만들었으면 서버 기록을 그대로 가져옴
         localStorage.setItem(SAVE_KEY,cloud.json);state=load();applyTestGear();seasonCheck(true);redrawCritters();refresh();toast('서버에 저장된 기록을 불러왔어요');
       }
