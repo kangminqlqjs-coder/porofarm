@@ -87,6 +87,9 @@ section.panel.on{display:block}
 .colorrow input[type=text]{font:inherit;width:140px;padding:6px;border:3px solid var(--line);background:#fff}
 #intro{position:fixed;inset:0;background:rgba(20,35,28,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:12px;z-index:30;overflow:auto;-webkit-user-select:auto;user-select:auto}
 #intro[hidden]{display:none}
+.introbtns{display:flex;flex-direction:column;gap:10px}
+.introbtns .btn{min-height:52px;font-size:17px}
+#introAcc{color:var(--accent)}
 #intro .box{max-width:560px;width:100%;margin:auto}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(58,42,63,.75);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);color:#fff;padding:10px 16px;border:0;box-shadow:0 -3px 0 0 #fff8e6,0 3px 0 0 #fff8e6,-3px 0 0 0 #fff8e6,3px 0 0 0 #fff8e6;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
@@ -223,8 +226,18 @@ summary{color:var(--sub)}
 </div>
 
 <div id="intro" hidden>
-  <div class="box">
+  <div class="box" id="introWelcome">
     <h2>포로수용소 농장에 어서 오세요!</h2>
+    <div class="small" style="margin-bottom:12px">처음이라면 새로 시작하고, 다른 폰·PC에서 하던 기록이 있다면 구글로 로그인하세요.</div>
+    <div class="introbtns">
+      <button class="btn on" id="introNew" type="button">새로 시작하기</button>
+      <button class="btn" id="introLogin" type="button">구글로 로그인</button>
+    </div>
+    <div class="small" id="introMsg" style="margin-top:10px">구글로 로그인하면 기록이 서버에 저장되고, 로그인 선물로 100골드를 드려요!</div>
+  </div>
+  <div class="box" id="introCreate" hidden>
+    <h2>포로수용소 농장에 어서 오세요!</h2>
+    <div class="small" id="introAcc" style="margin-bottom:6px" hidden></div>
     <div class="small" style="margin-bottom:10px">나만의 농장 친구를 꾸며 보세요. 부위마다 원하는 색을 자유롭게 고를 수 있어요.</div>
     <div id="introEditor"></div>
     <div class="btnrow" style="justify-content:center"><button class="btn" id="startBtn" type="button">농장 시작하기</button></div>
@@ -306,7 +319,7 @@ const DEFAULT_COLORS={body:'#f4f8ff',eyes:'#2b2b3a',ears:'#ff6b81',scarf:'#f2b75
 /* ===== 저장/불러오기 ===== */
 const newUid=()=>Array.from({length:8},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
 function freshState(){
-  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},
+  return {rel:RELEASE,name:'',created:false,gold:100,timeShift:0,uid:newUid(),since:Date.now(),season:Math.floor((dayIdx(Date.now())+3)/7),savedAt:0,coupons:[],stones:0,attend:{day:-1,count:0,streak:0},storage:{seeds:{},crops:{},stones:0},knit:{day:-1,earned:0},arcade:{day:-1,plays:{}},loginBonus:false,
     colors:{...DEFAULT_COLORS},
     owned:Object.fromEntries(GEAR.map(g=>[g.id,false])),glv:Object.fromEntries(GEAR.map(g=>[g.id,1])),worn:Object.fromEntries(GEAR.map(g=>[g.id,false])),
     seeds:Object.fromEntries(CROPS.map(c=>[c.id,c.id==='carrot'?3:0])),
@@ -335,6 +348,7 @@ function load(){
     if(s.storage&&typeof s.storage==='object'){for(const c of CROPS){base.storage.seeds[c.id]=Math.max(0,(s.storage.seeds||{})[c.id]|0);base.storage.crops[c.id]=Math.max(0,(s.storage.crops||{})[c.id]|0)}base.storage.stones=Math.max(0,s.storage.stones|0)}
     if(s.knit&&Number.isFinite(s.knit.day)) base.knit={day:s.knit.day,earned:Math.max(0,s.knit.earned|0)};
     if(s.arcade&&Number.isFinite(s.arcade.day)){base.arcade.day=s.arcade.day;for(const k of ['catch','memory'])base.arcade.plays[k]=Math.max(0,((s.arcade.plays||{})[k])|0)}
+    base.loginBonus=!!s.loginBonus;
     if(Array.isArray(s.coupons)) base.coupons=s.coupons.filter(x=>typeof x==='string');
     if(Number.isFinite(s.gold)) base.gold=s.gold;
     if(TEST_MODE&&Number.isFinite(s.timeShift)) base.timeShift=s.timeShift;
@@ -2409,7 +2423,7 @@ function renderAccount(){
   if(online.status==='ready'&&!u){const b=el('button',{class:'btn',type:'button',text:'구글로 로그인'});b.addEventListener('click',googleLogin);btns.append(b)}
   if(u){const b=el('button',{class:'btn',type:'button',text:'로그아웃'});b.addEventListener('click',googleLogout);btns.append(b)}
   sysAccEl.replaceChildren(row('이름',state.name.trim()||'농부'),row('플레이어 번호',state.uid),row('시작한 날',d),row('저장 위치',where),row('시즌 초기화까지',fmtLeft(seasonLeft())),btns,
-    el('div',{class:'small',style:'margin-top:4px',text:online.status==='off'?'온라인(구글 로그인·순위)은 관리자가 서버 설정을 마치면 열려요.':online.status==='error'?'온라인 서버에 연결하지 못했어요.':u?'로그인 중이라 기록이 서버에도 저장되고 순위에 올라가요.':'구글로 로그인하면 다른 폰에서도 이어서 하고, 이번 주 순위에 올라가요.'}));
+    el('div',{class:'small',style:'margin-top:4px',text:online.status==='off'?'온라인(구글 로그인·순위)은 관리자가 서버 설정을 마치면 열려요.':online.status==='error'?'온라인 서버에 연결하지 못했어요.':u?'로그인 중이라 기록이 서버에도 저장되고 순위에 올라가요.':state.loginBonus?'구글로 로그인하면 다른 폰에서도 이어서 하고, 이번 주 순위에 올라가요.':'구글로 로그인하면 다른 폰에서도 이어서 하고, 이번 주 순위에 올라가요. 첫 로그인 선물 100골드!'}));
 }
 
 /* ===== 온라인: 구글 로그인 + 서버 저장 + 이번 주 골드 순위 (Firebase) =====
@@ -2437,7 +2451,7 @@ async function initOnline(){
     online.api={auth,db,U,F};online.status='ready';
     U.onAuthStateChanged(auth,async u=>{
       online.user=u;
-      if(u){await pullCloudSave();pushOnline(true);if(cur.id==='village')mpJoin()}else{mpLeave();online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
+      if(u){await pullCloudSave();afterLogin();pushOnline(true);if(cur.id==='village')mpJoin()}else{mpLeave();online.ranks=[];online.rankAt=0;online.lastJson='';online.lastRankKey=''}
       renderAccount();
     });
   }catch(e){online.status='error';console.error(e)}
@@ -2449,6 +2463,22 @@ async function googleLogin(){
   try{await U.signInWithPopup(auth,new U.GoogleAuthProvider())}
   catch(e){try{await U.signInWithRedirect(auth,new U.GoogleAuthProvider())}catch(e2){toast('로그인에 실패했어요. 잠시 후 다시 해 주세요')}}
 }
+// 로그인 직후: 첫 로그인 선물 + 저장 안내, 서버에서 캐릭터를 불러왔으면 시작 화면 닫기
+let loginNoticePending=false;
+function afterLogin(){
+  if(!state.loginBonus){state.loginBonus=true;state.gold+=100;save();refresh();loginNoticePending=true}
+  const intro=$('intro');
+  if(!intro.hidden){
+    if(state.created){intro.hidden=true;refresh();redrawCritters();toast(`다시 오셨네요, ${state.name.trim()||'농부'}님! 저장된 기록을 불러왔어요`)}
+    else{$('introWelcome').hidden=true;$('introCreate').hidden=false;const a=$('introAcc');a.hidden=false;a.textContent=`구글 계정으로 로그인했어요 (${online.user.email||''}) · 기록이 서버에 저장돼요`}
+  }
+  showLoginNotice();
+}
+function showLoginNotice(extra=''){
+  if(!loginNoticePending||!state.created||!$('intro').hidden) return;
+  loginNoticePending=false;
+  openDlg('일요일',SUN_IMG(),'구글 로그인 완료! 이제 농장 기록이 서버에 자동으로 저장돼서, 다른 폰이나 PC에서 같은 계정으로 로그인하면 그대로 이어서 할 수 있어요. 이번 주 골드 순위에도 올라가요! 로그인 선물로 100골드를 드렸어요♪'+extra,[['고마워!',closeDlg]]);
+}
 async function googleLogout(){if(online.api){await online.api.U.signOut(online.api.auth);toast('로그아웃했어요')}}
 // 서버 저장: 로그인하면 서버에 있는 저장이 더 최근이면 그걸 불러옴
 async function pullCloudSave(){
@@ -2457,7 +2487,7 @@ async function pullCloudSave(){
     const snap=await F.getDoc(F.doc(db,'saves',u.uid));
     if(snap.exists()){
       const cloud=snap.data();
-      if(cloud&&cloud.json&&(cloud.savedAt||0)>(state.savedAt||0)){
+      if(cloud&&cloud.json&&(!state.created||(cloud.savedAt||0)>(state.savedAt||0))){   // 이 기기에서 아직 캐릭터를 안 만들었으면 서버 기록을 그대로 가져옴
         localStorage.setItem(SAVE_KEY,cloud.json);state=load();applyTestGear();seasonCheck(true);redrawCritters();refresh();toast('서버에 저장된 기록을 불러왔어요');
       }
     }
@@ -2505,7 +2535,7 @@ function seasonCheck(silent){
   if(state.season===sid) return false;
   const first=!Number.isFinite(state.season);
   // 이름·색·계정·쿠폰·출석·뜨개질 기록은 남기고 나머지(골드, 아이템, 밭, 장비 등)는 처음으로
-  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,timeShift:state.timeShift};
+  const keep={name:state.name,created:state.created,uid:state.uid,since:state.since,colors:{...state.colors},coupons:state.coupons,attend:state.attend,knit:state.knit,loginBonus:state.loginBonus,timeShift:state.timeShift};
   if(!first){state=Object.assign(freshState(),keep);applyTestGear()}
   state.season=sid;save();
   if(!first&&!silent){redrawCritters();refresh();toast('새 시즌이 시작됐어요! 모두 처음부터 다시 시작해요')}
@@ -2986,10 +3016,20 @@ buildMe();buildSys();seasonCheck(true);save();initOnline();
 if(!state.created){
   buildEditor($('introEditor'));
   $('intro').hidden=false;
+  $('introNew').addEventListener('click',()=>{$('introWelcome').hidden=true;$('introCreate').hidden=false});
+  $('introLogin').addEventListener('click',()=>{
+    const m=$('introMsg');
+    if(online.status==='loading'){m.textContent='서버에 연결하는 중이에요. 잠시 후 다시 눌러 주세요.';return}
+    if(online.status!=='ready'){m.textContent='지금은 로그인할 수 없어요. [새로 시작하기]로 먼저 시작하고, 나중에 메뉴 > 시스템에서 로그인해도 돼요.';return}
+    if(online.user){afterLogin();return}
+    m.textContent='구글 로그인 창을 여는 중이에요...';googleLogin();
+  });
   $('startBtn').addEventListener('click',()=>{
     if(!state.name.trim()) state.name='농부';
     state.created=true;save();$('intro').hidden=true;refresh();
-    toast('화면을 누른 채 끌면 걸어요. 밭 앞에서 [행동]을 눌러 보세요!');
+    if(online.user) pushOnline(true);
+    if(loginNoticePending) showLoginNotice(' 화면을 누른 채 끌면 걸을 수 있고, 밭 앞에서 [행동]을 누르면 농사를 지어요!');
+    else toast('화면을 누른 채 끌면 걸어요. 밭 앞에서 [행동]을 눌러 보세요!');
   });
 }
 redrawCritters();
