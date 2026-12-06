@@ -122,6 +122,19 @@ h2{color:var(--text)}
 .pkitem{color:var(--text);background:rgba(255,255,255,.05);border-bottom-color:rgba(255,255,255,.12)}
 .pkitem:active{background:rgba(242,183,91,.28)}
 .up{color:#ff8070}.down{color:#7eaaff}
+.mkcd{color:#e8eef8;position:sticky;top:0;z-index:2;margin-bottom:10px;padding:10px 12px;text-align:center;background:linear-gradient(135deg,#2a3a5e,#1e2a44);border:2px solid #c9a24a;box-shadow:0 4px 0 rgba(0,0,0,.3)}
+.mkcdl{font-size:14px;font-weight:700;color:#e8eef8;letter-spacing:1px}
+.mkcdt{font-size:34px;font-weight:800;letter-spacing:3px;color:#ffd84d;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.mkbar{height:8px;background:rgba(255,255,255,.12);margin-top:6px}.mkbar>div{height:100%;background:linear-gradient(90deg,#ffd84d,#ff9a3c);transition:width .9s linear}
+.mkcd.soon{animation:mkpulse 1s ease-in-out infinite}.mkcd.soon .mkcdt{color:#ff6b5e}
+@keyframes mkpulse{50%{border-color:#ff6b5e;box-shadow:0 0 14px rgba(255,107,94,.6)}}
+.mkcard{padding:8px 8px 4px;margin:8px 0;background:rgba(255,255,255,.05);border-left:3px solid rgba(201,162,74,.7)}
+.mkhead{display:flex;align-items:center;gap:8px}
+.mkname{font-size:16px;font-weight:700;flex:1}
+.mkprice b{font-size:20px;font-variant-numeric:tabular-nums}
+.mkbadge{font-size:13px;font-weight:700;padding:2px 7px;min-width:62px;text-align:center}
+.mkbadge.up{background:rgba(255,107,94,.18)}.mkbadge.down{background:rgba(95,155,255,.18)}
+.mkchart{display:block;width:100%;height:96px;margin-top:4px}
 .bigcritter{background:rgba(140,200,140,.28);border:0;box-shadow:0 0 0 3px var(--line)}
 .colorrow input[type=color]{border-color:var(--line)}
 .colorrow input[type=text]{background:rgba(255,255,255,.92);color:#2a2a35}
@@ -1084,13 +1097,13 @@ const SCENES={farm:{id:'farm',map:MAP,ground:GROUND,objects:OBJECTS,solid:SOLID}
 cur=SCENES.farm;
 
 /* ===== 건물 안: 상점 (티룰공의 가게) =====
-   w 벽, s 진열 선반, M 시세판, N 티룰공, C 계산대, b 통, p 화분, x 상자, D 나가는 문 */
+   w 벽, s 진열 선반, M 시세판(입구 쪽 세움 간판), N 티룰공, C 계산대, b 통, p 화분, x 상자, D 나가는 문 */
 const SHOP_MAP=[
   "wwwwwwwwwww",
-  "wsssssMMssw",
+  "wsssssssssw",
   "w...Nx...pw",
   "wCCCCCC...w",
-  "w.........w",
+  "w.......MMw",
   "w.........w",
   "wbb.....bbw",
   "w.........w",
@@ -1130,7 +1143,7 @@ function buildShopInterior(){
       else if(ty===rows-1){P('#1f3a2c',ox,oy+6,TILE,TILE-6);P('#2f5a44',ox,oy+4,TILE,3);P('#c9a24a',ox,oy+4,TILE,1)}
       else{P('#24402f',ox,oy,TILE,TILE);P(tx===0?'#3f6e54':'#1f3a2c',tx===0?ox+TILE-4:ox,oy,4,TILE);P('#c9a24a',tx===0?ox+TILE-4:ox+3,oy,1,TILE)}
     }
-    if(ch==='s'||ch==='M'){   // 아이보리 벽 + 초록 징두리 판벽
+    if(ch==='s'){   // 아이보리 벽 + 초록 징두리 판벽
       for(let j=0;j<TILE;j++)for(let i=0;i<TILE;i++)P((ox+i)%6===0?'#e8dcc2':'#f4ecda',ox+i,oy+j);
       P('#2f5a44',ox,oy+TILE-8,TILE,8);for(let i=ox+2;i<ox+TILE;i+=6)P('#3f6e54',i,oy+TILE-7,3,6);P('#c9a24a',ox,oy+TILE-9,TILE,1);
       // 줄무늬 차양
@@ -1147,10 +1160,6 @@ function buildShopInterior(){
     }
     if(ch==='D'){P('#1a120c',ox+2,oy,TILE-4,TILE);P('#2f5a44',ox+3,oy+2,TILE-6,TILE-4);P('#3f6e54',ox+5,oy+4,TILE-10,7);P('#3f6e54',ox+5,oy+13,TILE-10,7);P('#c9a24a',ox+TILE-7,oy+11,2,2);P('#c9a24a',ox+3,oy+2,TILE-6,1)}
   }
-  // 시세판: 금박 액자 칠판
-  {const bx=6*TILE+2,by=TILE-8,bw=2*TILE-4,bh=26;P('#a8823a',bx-1,by-1,bw+2,bh+2);P('#e0bf5a',bx-1,by-1,bw+2,1);P('#c9a24a',bx,by,bw,bh);P('#24302a',bx+2,by+2,bw-4,bh-4);
-   const pts=[[4,18],[10,12],[16,15],[22,7],[28,10],[34,5],[40,8]];for(let k=1;k<pts.length;k++){const [a1,b1]=pts[k-1],[a2,b2]=pts[k];for(let t=0;t<=1;t+=.1)P(k%2?'#ff8a7e':'#8ec8ff',bx+Math.round(a1+(a2-a1)*t),by+Math.round(b1+(b2-b1)*t))}
-   P('#f2ead9',bx+4,by+4,10,1);P('#f2ead9',bx+4,by+6,6,1);P('#c9a24a',bx+bw/2-1,by-4,2,3)}
   // 문에서 계산대까지 러너 카펫
   {const rx=4*TILE+6,ry=4*TILE,rw=3*TILE-12,rh=4*TILE;P('#7a2232',rx,ry,rw,rh);P('#c9a24a',rx+2,ry+2,rw-4,rh);P('#8e2a3a',rx+3,ry+3,rw-6,rh);
    for(let j=ry+8;j<ry+rh;j+=12){P('#c9a24a',rx+rw/2-1,j,2,4);P('#c9a24a',rx+rw/2-3,j+1,6,2)}}
@@ -1174,6 +1183,17 @@ function buildShopInterior(){
   const crate=(()=>{const cv=mkCanvas(22,22),q=cv.getContext('2d');R2(q,'#c98f4e',1,6,20,15);for(let j=7;j<20;j+=3)for(let i=1;i<21;i+=4)R2(q,'#a8713f',i+((j/3|0)%2)*2,j,2,1);R2(q,'#8a5a32',1,6,20,2);R2(q,'#8a5a32',1,19,20,2);R2(q,'#c9a24a',9,3,4,4);
     q.drawImage(CROP_ART.potato,4,-1);return addOutline(cv,.6)})();
   add(4*TILE,TILE,counter,TILE-1,3*TILE-10);
+  // 입구 쪽 세움 시세판: 금박 액자 칠판 + 이젤 다리, 화면은 움직이는 그래프
+  const easel=(()=>{const EW=2*TILE+2,cv=mkCanvas(EW,48),q=cv.getContext('2d');
+    R2(q,'#5a3a24',8,30,3,18);R2(q,'#5a3a24',EW-11,30,3,18);R2(q,'#4a2e1c',EW/2-1,26,2,20);
+    R2(q,'#a8823a',1,2,EW-2,32);R2(q,'#e0bf5a',1,2,EW-2,1);R2(q,'#c9a24a',2,3,EW-4,30);R2(q,'#1e2a24',4,5,EW-8,26);
+    R2(q,'#c9a24a',EW/2-6,0,12,3);R2(q,'#3a2418',4,33,EW-8,2);return addOutline(cv,.55)})();
+  objs.push({base:4*TILE,x:8*TILE,draw:cx=>{const X0=8*TILE-1,Y0=4*TILE-48;cx.drawImage(easel,X0,Y0);
+    const t=performance.now()/1000,ox=X0+6,oy=Y0+8,w=2*TILE-12,h=20;
+    cx.fillStyle='#f2ead9';cx.fillRect(ox,oy,12,1);cx.fillRect(ox,oy+2,8,1);
+    for(let k=0;k<3;k++){const col=['#ff6b5e','#5f9bff','#ffd84d'][k];cx.fillStyle=col;
+      for(let i=0;i<w;i+=2){const y=oy+8+Math.round((Math.sin(i*.25+k*2+t*1.5)*.5+.5)*(h-10));cx.fillRect(ox+i,y,2,1)}}
+    const blink=Math.floor(t*2)%2;cx.fillStyle=blink?'#ffd84d':'#a8823a';cx.fillRect(ox+w-5,oy,4,3)}});
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){const ch=M[ty][tx],base=(ty+1)*TILE,X=tx*TILE;
     if(ch==='b') add(base,X,barrel,X+2,base-25);
     if(ch==='p') add(base,X,plant,X+3,base-27);
@@ -1561,7 +1581,7 @@ function talkTirul(text){
     ['요즘 시세는 어때?',()=>{
       const d=today(),best=CROPS.map(c=>({c,r:priceAt(c,d)/c.base})).sort((a,b)=>b.r-a.r);
       const hi=best[0],lo=best[best.length-1];
-      talkTirul(`크하하핳! 지금은 ${hi.c.name} 값이 엄청 좋아~ 티원! 대신 ${lo.c.name}${(lo.c.name.charCodeAt(lo.c.name.length-1)-0xAC00)%28?'은':'는'} 좀 싸다구~ 엄 줴줴이야~ 자세한 건 벽에 있는 시세판 봐봐!`);
+      talkTirul(`크하하핳! 지금은 ${hi.c.name} 값이 엄청 좋아~ 티원! 대신 ${lo.c.name}${(lo.c.name.charCodeAt(lo.c.name.length-1)-0xAC00)%28?'은':'는'} 좀 싸다구~ 엄 줴줴이야~ 자세한 건 입구 옆 시세판 봐봐!`);
     }],
     ['다음에 올게~',()=>{closeDlg();toast('티룰공: 크하하핳! 또 와~ 티원!')}]
   ]);
@@ -2458,41 +2478,53 @@ function sellCrop(id,n){
 
 /* ===== 시세 화면 ===== */
 let cdEl=null;
-function spark(canvas,vals,up){
-  const c2=canvas.getContext('2d'),w=canvas.width,h=canvas.height,pad=7;
-  c2.clearRect(0,0,w,h);
-  const mn=Math.min(...vals),mx=Math.max(...vals);
-  const X=i=>pad+i*(w-2*pad)/(vals.length-1),Y=v=>mx===mn?h/2:h-pad-(v-mn)/(mx-mn)*(h-2*pad);
-  c2.strokeStyle=up?'#d9544d':'#3b6fd4';c2.lineWidth=3;c2.beginPath();
-  vals.forEach((v,i)=>i?c2.lineTo(X(i),Y(v)):c2.moveTo(X(i),Y(v)));c2.stroke();
-  c2.fillStyle=c2.strokeStyle;c2.fillRect(X(vals.length-1)-3,Y(vals[vals.length-1])-3,6,6);
+function spark(canvas,vals,up){   // 시세 차트: 격자 + 영역 채우기 + 점 + 최고·최저 표시
+  const dpr=window.devicePixelRatio||1,cw=canvas.clientWidth||300,ch=canvas.clientHeight||96;
+  canvas.width=Math.round(cw*dpr);canvas.height=Math.round(ch*dpr);
+  const c2=canvas.getContext('2d');c2.setTransform(dpr,0,0,dpr,0,0);c2.clearRect(0,0,cw,ch);
+  const L=8,R=8,T=14,B=18,w=cw-L-R,h=ch-T-B,col=up?'#ff6b5e':'#5f9bff';
+  const mn=Math.min(...vals),mx=Math.max(...vals),span=mx-mn||1;
+  const X=i=>L+i*w/(vals.length-1),Y=v=>T+(mx===mn?h/2:h-(v-mn)/span*h);
+  c2.strokeStyle='rgba(255,255,255,.08)';c2.lineWidth=1;
+  for(let k=0;k<=2;k++){const y=Math.round(T+k*h/2)+.5;c2.beginPath();c2.moveTo(L,y);c2.lineTo(L+w,y);c2.stroke()}
+  const g=c2.createLinearGradient(0,T,0,T+h);g.addColorStop(0,up?'rgba(255,107,94,.35)':'rgba(95,155,255,.35)');g.addColorStop(1,'rgba(0,0,0,0)');
+  c2.beginPath();vals.forEach((v,i)=>i?c2.lineTo(X(i),Y(v)):c2.moveTo(X(i),Y(v)));c2.lineTo(X(vals.length-1),T+h);c2.lineTo(X(0),T+h);c2.closePath();c2.fillStyle=g;c2.fill();
+  c2.strokeStyle=col;c2.lineWidth=2.5;c2.lineJoin='round';c2.beginPath();vals.forEach((v,i)=>i?c2.lineTo(X(i),Y(v)):c2.moveTo(X(i),Y(v)));c2.stroke();
+  vals.forEach((v,i)=>{const last=i===vals.length-1;c2.fillStyle=last?'#ffffff':col;c2.beginPath();c2.arc(X(i),Y(v),last?4.5:2.5,0,7);c2.fill();if(last){c2.strokeStyle=col;c2.lineWidth=2;c2.stroke()}});
+  c2.font='600 10px sans-serif';c2.fillStyle='rgba(255,255,255,.55)';c2.textBaseline='alphabetic';
+  const labs=['24시간 전','','','12시간 전','','','지금'];labs.forEach((s,i)=>{if(!s)return;c2.textAlign=i===0?'left':i===labs.length-1?'right':'center';c2.fillText(s,X(i),ch-4)});
+  const iMax=vals.indexOf(mx),iMin=vals.indexOf(mn);c2.fillStyle='rgba(255,255,255,.75)';
+  if(mx!==mn){c2.textAlign=iMax<1?'left':iMax>=vals.length-1?'right':'center';c2.fillText(`최고 ${won(mx)}`,X(iMax),Y(mx)-7);}
 }
 function renderMarket(){
   const root=$('tab-market');root.replaceChildren();
   const d=today();
-  const box=el('div',{class:'box'},el('h2',{text:'오늘의 농작물 시세'}));
-  cdEl=el('div',{class:'small',style:'margin-bottom:6px'});
-  box.append(cdEl,el('div',{class:'small',text:'한국시간 00·04·08·12·16·20시, 4시간마다 모든 작물 가격이 바뀌어요. 작물마다 한 번에 바뀌는 폭이 정해져 있어요.'}));
+  cdEl=el('div',{class:'mkcd'});
+  root.append(cdEl);
+  const box=el('div',{class:'box'},el('h2',{text:'오늘의 농작물 시세'}),el('div',{class:'small',style:'margin-bottom:6px',text:'한국시간 00·04·08·12·16·20시, 4시간마다 가격이 바뀌어요.'}));
+  const charts=[];
   for(const c of CROPS){
-    const p=priceAt(c,d),diff=(factorAt(c,d)/factorAt(c,d-1)-1)*100;   // 반올림 전 값으로 계산 (폭을 넘어 보이지 않게)
+    const p=priceAt(c,d),diff=(factorAt(c,d)/factorAt(c,d-1)-1)*100,up=diff>=0;
     const vals=[];for(let k=6;k>=0;k--) vals.push(priceAt(c,d-k));
-    const cvs=el('canvas',{width:140,height:44});
-    const row=el('div',{class:'row'});
-    row.append(
-      el('div',{class:'grow'},el('div',{text:c.name}),el('div',{class:'small',text:`기준가 ${won(c.base)} · 변동 폭 ±${Math.round(c.vol*100)}%`})),
-      cvs,
-      el('div',{style:'text-align:right;min-width:96px'},
-        el('div',{class:'price '+(diff>=0?'up':'down'),text:`${won(p)}골드`}),
-        el('div',{class:'small '+(diff>=0?'up':'down'),text:`${diff>=0?'▲':'▼'} ${Math.abs(diff).toFixed(1)}%`})));
-    box.append(row);spark(cvs,vals,diff>=0);
+    const cvs=el('canvas',{class:'mkchart'});
+    const card=el('div',{class:'mkcard'},
+      el('div',{class:'mkhead'},iconEl(CROP_ART[c.id],2),el('div',{class:'mkname',text:c.name}),
+        el('div',{class:'mkprice'},el('b',{text:won(p)}),el('span',{class:'small',text:' 골드'})),
+        el('span',{class:'mkbadge '+(up?'up':'down'),text:`${up?'▲':'▼'} ${Math.abs(diff).toFixed(1)}%`})),
+      cvs);
+    box.append(card);charts.push([cvs,vals,up]);
   }
   root.append(box);
+  requestAnimationFrame(()=>charts.forEach(([cv,v,u])=>spark(cv,v,u)));
   updateCountdown();
 }
 function updateCountdown(){
   if(!cdEl) return;
-  const t=now(),next=(periodIdx(t)+1)*PERIOD_MS-KST;
-  cdEl.textContent=`다음 시세 변경까지 ${fmtDur((next-t)/1000)}`;
+  const t=now(),next=(periodIdx(t)+1)*PERIOD_MS-KST,left=Math.max(0,(next-t)/1000),f=1-left/(PERIOD_MS/1000);
+  const hh=String(Math.floor(left/3600)).padStart(2,'0'),mm=String(Math.floor(left%3600/60)).padStart(2,'0'),ss=String(Math.floor(left%60)).padStart(2,'0');
+  if(!cdEl._b){cdEl._t=el('div',{class:'mkcdt'});cdEl._b=el('div',{class:'mkbar'},el('div'));cdEl.replaceChildren(el('div',{class:'mkcdl',text:'다음 시세 변경까지'}),cdEl._t,cdEl._b)}
+  cdEl._t.textContent=`${hh}:${mm}:${ss}`;cdEl._b.firstChild.style.width=(f*100).toFixed(1)+'%';
+  cdEl.classList.toggle('soon',left<600);
 }
 
 /* ===== 내 캐릭터 탭 + 테스트 도구 ===== */
